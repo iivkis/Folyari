@@ -32,6 +32,7 @@
     motion.addEventListener('change', refresh);
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('resize', refresh);
+    canvas.addEventListener('webglcontextrestored',refresh);
     refresh();
     return () => {
       if (frame) cancelAnimationFrame(frame);
@@ -39,6 +40,7 @@
       motion.removeEventListener('change', refresh);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('resize', refresh);
+      canvas.removeEventListener('webglcontextrestored',refresh);
       surface.dispose();
     };
   });

@@ -4,7 +4,7 @@ import { sessionActive } from './session';
 import { readAtlas, controlAtlas } from './atlas';
 import { stars, SPACE_BACKGROUND } from '../graphics/starfield';
 import { renderExperiments } from '../graphics/benchmark';
-import { GpuRenderer } from '../graphics/gpu';
+import { GpuRenderer,mountGpu } from '../graphics/gpu';
 import { bodyPixels,spriteSpec } from '../graphics/body-art';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -155,6 +155,26 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(occupied >= 10 && occupied <= 16, 'Fine pixel raster footprint');
   assert(renderer.gl.getContextAttributes()?.antialias===false,'Fine point raster without MSAA');
   renderer.dispose();
+  // Restore resources through the same lifecycle used by the live scene.
+  const lifecycleCanvas=document.createElement('canvas');
+  lifecycleCanvas.width=64;lifecycleCanvas.height=64;
+  let lifecycleError:string|null=null;
+  const lifecycle=mountGpu(lifecycleCanvas,message=>{lifecycleError=message;});
+  try{
+    assert(lifecycle.renderer,'WebGL lifecycle initialization');
+    const extension=lifecycle.renderer.gl.getExtension('WEBGL_lose_context');
+    if(extension){
+      let lost=false,restored=false;
+      lifecycleCanvas.addEventListener('webglcontextlost',()=>{lost=true;},{once:true});
+      lifecycleCanvas.addEventListener('webglcontextrestored',()=>{restored=true;},{once:true});
+      extension.loseContext();
+      await until(()=>lost&&lifecycle.renderer===null&&lifecycleError!==null);
+      extension.restoreContext();
+      await until(()=>restored&&lifecycle.renderer!==null&&lifecycleError===null);
+      lifecycle.renderer!.background(field,0);
+      assert(lifecycle.renderer!.readPixels().every((v,i)=>v===a[i]),'WebGL context restore recreates deterministic resources');
+    }
+  }finally{lifecycle.dispose();}
   let rejected = false;
   try { await confirmSmoke('invalid'); } catch { rejected = true; }
   assert(rejected, 'Invalid native receipt must be rejected');
