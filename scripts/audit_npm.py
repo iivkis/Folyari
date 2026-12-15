@@ -12,7 +12,7 @@ if result.returncode:
     with tempfile.TemporaryDirectory() as directory:
         for name in ("package.json", "package-lock.json"):
             shutil.copyfile(name, Path(directory) / name)
-        subprocess.run(["npm", "install", "--package-lock-only", "--ignore-scripts", "--save-dev", "--save-exact", "@sveltejs/kit@3.5.3", "@sveltejs/adapter-static@4.0.1", "--json"],
+        subprocess.run(["npm", "install", "--package-lock-only", "--ignore-scripts", "--save-dev", "--save-exact", "@sveltejs/kit@3.5.3", "@sveltejs/adapter-static@4.0.1", "@sveltejs/vite-plugin-svelte@^7.0.0", "vite@^8.0.0", "--json"],
                        cwd=directory, check=True)
         subprocess.run(["npm", "audit", "--package-lock-only", "--json"], cwd=directory, check=False)
         for tag, name in (("MANIFEST", "package.json"), ("NPM", "package-lock.json")):
