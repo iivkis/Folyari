@@ -101,7 +101,9 @@ export class GpuRenderer {
     this.renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
       throw new Error('Three.js shader: '+[gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].join(' '));
     };
-    this.gl=this.renderer.getContext();
+    const context=this.renderer.getContext();
+    if(!(context instanceof WebGL2RenderingContext)){this.renderer.dispose();throw new Error('WebGL 2 required');}
+    this.gl=context;
     const debug=this.gl.getExtension('WEBGL_debug_renderer_info');
     this.adapter=String(this.gl.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:this.gl.RENDERER));
     this.camera.position.z=1000000;
