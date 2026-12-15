@@ -10,6 +10,9 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -21,6 +24,19 @@ jobs:
           node-version-file: apps/desktop/.nvmrc
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
+      - name: Cache Cargo dependencies and unoptimized build objects
+        if: github.event_name == 'push'
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+            ~/.cargo/git/db
+            target/debug
+          key: ${{ runner.os }}-${{ runner.arch }}-quality-debug-v1-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '**/Cargo.toml', '.github/workflows/ci.yml') }}
+      - name: Refresh workspace build objects
+        run: cargo clean -p engine -p folyari
       - name: Independent engine and domain tests
         run: |
           cargo build -p engine --locked
@@ -65,7 +81,21 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.92.0 --profile minimal
-      - name: Install pinned RustSec auditor
-        run: cargo install cargo-audit --version 0.22.1 --locked
-      - name: Audit locked Rust dependencies
+      - name: Cache pinned RustSec auditor
+        if: github.event_name == 'push'
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ~/.cargo/folyari-audit-0.22.1
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-audit-0.22.1-rust-1.92.0-v1
+      - name: Install pinned RustSec auditor if absent
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$HOME/.cargo/folyari-audit-0.22.1"
+          if [ ! -x "$root/bin/cargo-audit" ]; then
+            cargo install cargo-audit --version 0.22.1 --locked --root "$root"
+          fi
+          test "$("$root/bin/cargo-audit" --version)" = "cargo-audit 0.22.1"
+          echo "$root/bin" >> "$GITHUB_PATH"
+      - name: Audit locked Rust dependencies (fresh advisory database)
         run: cargo audit --json

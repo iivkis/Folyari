@@ -1,6 +1,6 @@
-# Execute the actual release WebView; isolate outbound traffic for the tested EXE and WebView2.
+# Execute the actual debug-preview WebView; isolate outbound traffic for the tested EXE and WebView2.
 $ErrorActionPreference = 'Stop'
-$exe = (Resolve-Path (Join-Path $PSScriptRoot '..\target\x86_64-pc-windows-msvc\release\folyari-desktop.exe')).Path
+$exe = (Resolve-Path (Join-Path $PSScriptRoot '..\target\x86_64-pc-windows-msvc\debug\folyari-desktop.exe')).Path
 $report = Join-Path $env:RUNNER_TEMP 'folyari-render-report.json'
 $env:FOLYARI_SMOKE_REPORT = $report
 $webviews = @(Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application') -Recurse -Filter msedgewebview2.exe -File -ErrorAction Stop)
@@ -20,6 +20,7 @@ try {
     if (!(Test-Path $report)) { throw 'Performance report missing' }
     $data = Get-Content $report -Raw | ConvertFrom-Json
     if ($data.rows.Count -ne 12) { throw 'Incomplete performance matrix' }
+    Write-Output "BUILD_PROFILE dev (opt-level=0, debug assertions enabled)"
     Write-Output "RENDER_ENV $($data.userAgent)"
     foreach ($row in $data.rows) { Write-Output ("PERF " + ($row | ConvertTo-Json -Compress -Depth 5)) }
     Write-Output 'Native WebView/IPC, diagnostics and scoped offline smoke passed'

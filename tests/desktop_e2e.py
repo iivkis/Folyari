@@ -1,4 +1,4 @@
-"""Independent Windows E2E: drive the real release WebView using W3C WebDriver.
+"""Independent Windows E2E: drive the real debug-preview WebView using W3C WebDriver.
 No automation endpoint, credentials, or new permissions are added to the application.
 Only the test runner opens a local WebDriver session. No DOM event injection.
 """
@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-EXE = ROOT / "target/x86_64-pc-windows-msvc/release/folyari-desktop.exe"
+EXE = ROOT / "target/x86_64-pc-windows-msvc/debug/folyari-desktop.exe"
 EVIDENCE = ROOT / "target/desktop-evidence"
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
 BASE = "http://127.0.0.1:9515"

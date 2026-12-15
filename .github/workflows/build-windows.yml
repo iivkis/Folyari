@@ -28,6 +28,9 @@ jobs:
     needs: verify-source
     runs-on: windows-2022
     timeout-minutes: 35
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -44,12 +47,25 @@ jobs:
           npm ci
           npm run build
       - run: python scripts/desktop_icon.py
+      - name: Cache Cargo dependencies and unoptimized build objects
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+            ~/.cargo/git/db
+            target/debug
+            target/x86_64-pc-windows-msvc/debug
+          key: ${{ runner.os }}-${{ runner.arch }}-windows-preview-debug-v1-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '**/Cargo.toml', '.github/workflows/build-windows.yml') }}
+      - name: Refresh workspace build objects
+        run: cargo clean -p engine -p folyari -p folyari-desktop --target x86_64-pc-windows-msvc
       - name: Windows workspace checks
         run: |
           cargo test --workspace --locked --target x86_64-pc-windows-msvc
           cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
-      - name: Compile desktop release
-        run: cargo build -p folyari-desktop --release --locked --target x86_64-pc-windows-msvc
+      - name: Compile unoptimized desktop preview (reuse test dependencies)
+        run: cargo build -p folyari-desktop --locked --target x86_64-pc-windows-msvc
       - name: Native WebView IPC smoke
         shell: pwsh
         run: ./tests/desktop_smoke.ps1

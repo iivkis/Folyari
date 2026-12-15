@@ -9,7 +9,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "apps/desktop"
 TARGET = "x86_64-pc-windows-msvc"
-SOURCE = ROOT / "target" / TARGET / "release" / "folyari-desktop.exe"
+SOURCE = ROOT / "target" / TARGET / "debug" / "folyari-desktop.exe"
 OUTPUT = ROOT / "target" / "desktop-preview"
 
 def notices(source, destination):
@@ -61,9 +61,9 @@ def main():
     (OUTPUT / "SHA256SUMS.txt").write_text(f"{hashlib.sha256(data).hexdigest()}  FOLYARI.exe\n", encoding="utf-8")
     (OUTPUT / "START-HERE.txt").write_text(
         f"FOLYARI Desktop {version}\nCommit: {os.environ.get('GITHUB_SHA', 'local')}\n"
-        "Unsigned development preview for Windows x64; Microsoft Edge WebView2 Runtime required.\n"
+        "Unsigned unoptimized debug development preview for Windows x64; Microsoft Edge WebView2 Runtime required.\n"
         "Extract and open FOLYARI.exe. No Rust, Node or terminal needed.\n"
-        "Login: Operator ID operator / Access Key demo. Esc returns or exits. Stellar Atlas: WASD/arrows, +/- or wheel, Q/E rotate, G/O layers, Space pause, [ ] speed.\n"
+        "Login: Operator ID operator / Access Key demo. Esc returns or exits. Stellar Atlas: WASD/arrows, +/- or wheel, Q/E rotate, G/O layers, Space pause, [ ] speed, F3 diagnostics.\n"
         "See LICENSE and third-party notices. Not an official game release.\n", encoding="utf-8")
 
 if __name__ == "__main__":
