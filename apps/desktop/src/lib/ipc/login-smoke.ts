@@ -50,6 +50,9 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(await sessionActive(), 'Successful native session');
   await until(() => !!document.getElementById('body-2'));
   assert(element<HTMLCanvasElement>('atlas-canvas').width > 0, 'Atlas raster');
+  const inspector=element<HTMLElement>('atlas-inspector');
+  assert(inspector.scrollWidth<=inspector.clientWidth+1,'Inspector horizontal overflow');
+  assert(document.querySelector('#body-properties table th[scope=row]'),'Semantic object table');
   element<HTMLButtonElement>('body-2').click();
   await until(() => document.getElementById('selected-body')?.textContent === 'Hano-Folyari');
   const view={width:800,height:600,x:0,y:0,zoom:1,azimuth:35,elevation:50};
@@ -87,6 +90,9 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
     el instanceof HTMLInputElement ? 'input:' + el.type + ':' + el.getAttribute('aria-invalid') + ':' + el.disabled :
     'status:' + el.textContent?.trim()
   ).join('|');
+  assert([...fixture.querySelectorAll('button,input')].every(el=>getComputedStyle(el).borderRadius==='0px'),'Square UI controls');
+  const panel=fixture.closest('section');
+  assert(panel&&getComputedStyle(panel).borderRadius==='0px'&&getComputedStyle(panel).boxShadow==='none','Flat panel');
   assert(snapshot === 'button:Primary:false|button:Secondary:false|button:Disabled:true|input:text:false:false|input:text:true:false|input:password:false:true|status:Neutral|status:Success|status:Error', 'UI Kit semantic snapshot mismatch');
   const canvas = document.createElement('canvas');
   canvas.width = 64; canvas.height = 64;

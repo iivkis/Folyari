@@ -83,6 +83,7 @@
   {#if !session}<Starfield />{/if}
   <header>
     <div class="brand"><span class="mark" aria-hidden="true">F</span><span>FOLYARI</span></div>
+    <span class="mode">{session ? "SYSTEM CARTOGRAPHY" : "OPERATOR ACCESS"}</span>
     <Status tone={foundation && !failed ? 'success' : failed ? 'error' : 'neutral'}>{failed ? 'Native link unavailable' : foundation ? 'Local link established' : 'Connecting'}</Status>
   </header>
   <div class="center" class:atlas-layout={session}>
@@ -90,22 +91,24 @@
       <div class="card"><Preview /></div>
     {:else if session}
       <Atlas {leave} {busy} />
-      {#if message && message !== 'Access Granted'}<p role="alert">{message}</p>{/if}
+      {#if message && message !== 'Access Granted'}<p class="session-error" role="alert">{message}</p>{/if}
     {:else}
       <div class="card">
         <Panel labelledby="login-heading">
-          <p class="eyebrow">01 / OPERATOR ACCESS</p>
-          <h1 id="login-heading">Initialize session</h1>
-          <p class="description">Connect to the local FOLYARI workstation.</p>
+          <div class="login-title">
+            <p class="eyebrow">01 / OPERATOR ACCESS</p>
+            <h1 id="login-heading">Initialize session</h1>
+            <p class="description">Connect to the local FOLYARI workstation.</p>
+          </div>
           <form id="login-form" onsubmit={submit} autocomplete="off">
             <Field id="operator" label="Operator ID" bind:value={operator} maxlength={64} autocomplete="off" disabled={busy} />
             <Field id="access-key" label="Access Key" type="password" bind:value={key} maxlength={64} autocomplete="off" invalid={denied} disabled={busy} />
             <div class="message" id="login-message" aria-live="polite">
               {#if message}<Status tone={denied ? 'error' : 'success'}>{message}</Status>{/if}
             </div>
-            <Button id="login-submit" type="submit" disabled={!foundation || busy || failed}>{busy ? 'Initializing…' : 'Initialize Session'}</Button>
+            <div class="login-action"><Button id="login-submit" type="submit" disabled={!foundation || busy || failed}>{busy ? 'Initializing…' : 'Initialize Session'}</Button></div>
           </form>
-          {#if failed}<Button variant="secondary" onclick={connect}>Retry native connection</Button>{/if}
+          {#if failed}<div class="login-action"><Button variant="secondary" onclick={connect}>Retry native connection</Button></div>{/if}
           <p class="fixture-note">Offline technical preview · synthetic credentials</p>
         </Panel>
       </div>
@@ -114,23 +117,26 @@
   <footer><span>FOLYARI / DEVELOPMENT BUILD</span><span class="version">v{foundation?.version ?? '—'}</span><span>LOCAL ENVIRONMENT</span></footer>
 </main>
 <style>
-  main { position: relative; min-height: 100dvh; isolation: isolate; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
-  header, footer, .center { position: relative; z-index: var(--layer-content); }
-  header, footer { padding: var(--space-4) var(--space-8); display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
-  .brand { display: flex; align-items: center; gap: var(--space-3); letter-spacing: .16em; font-weight: 700; }
-  .mark { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--accent); letter-spacing: 0; }
-  .center { display: grid; place-items: center; padding: var(--space-6); }
-  .atlas-layout { display: block; min-height: 0; padding: 8px var(--space-4); }
-  main:has(.atlas-layout) { height: 100dvh; min-height: 0; }
-  @media (max-width: 680px) { main:has(.atlas-layout) { height: auto; } }
-  .card { width: min(100%, 440px); }
-  .eyebrow { margin: 0 0 var(--space-3); font-family: var(--font-data); font-size: 11px; letter-spacing: .13em; color: var(--accent); }
-  h1 { font-size: clamp(25px, 4vw, 32px); line-height: 1.15; font-weight: 600; letter-spacing: -.025em; margin: 0 0 var(--space-3); }
-  .description { color: var(--text-secondary); line-height: 1.55; margin: 0 0 var(--space-6); font-size: 14px; }
-  form { display: grid; gap: var(--space-4); }
-  .message { min-height: 20px; margin-bottom: calc(-1 * var(--space-2)); }
-  .fixture-note { font-size: 12px; color: var(--text-muted); margin: var(--space-6) 0 0; }
-  footer { font-family: var(--font-data); color: var(--text-muted); font-size: 10px; letter-spacing: .06em; }
-  .version { color: var(--text-secondary); }
-  @media (max-width: 700px) { header, footer { padding-inline: var(--space-4); } footer { flex-wrap: wrap; } }
+  main { position:relative; min-height:100dvh; isolation:isolate; display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+  header, footer, .center { position:relative; z-index:var(--layer-content); min-width:0; }
+  header { display:flex; align-items:center; gap:12px; min-height:40px; background:var(--surface-header); border-bottom:1px solid var(--border-strong); padding-right:12px; }
+  .brand { display:flex; align-items:center; gap:10px; align-self:stretch; padding-right:16px; border-right:1px solid var(--border-strong); letter-spacing:.14em; font-weight:700; font-size:14px; }
+  .mark { width:40px; align-self:stretch; display:grid; place-items:center; border-right:1px solid var(--border-subtle); color:var(--accent); letter-spacing:0; }
+  .mode { flex:1; font:12px var(--font-data); color:var(--text-secondary); }
+  .center { display:grid; place-items:center; min-width:0; padding:24px; }
+  .atlas-layout { position:relative; display:block; min-height:0; padding:0; }
+  main:has(.atlas-layout) { height:100dvh; min-height:0; }
+  .card { width:min(100%,480px); }
+  .login-title { background:var(--surface-header); padding:16px; border-bottom:1px solid var(--border-strong); }
+  .eyebrow { margin:0 0 8px; font:11px var(--font-data); letter-spacing:.09em; color:var(--accent); }
+  h1 { font-size:24px; line-height:1.25; font-weight:600; margin:0 0 6px; }
+  .description { color:var(--text-secondary); line-height:1.5; margin:0; font-size:13px; }
+  form { display:grid; min-width:0; }
+  .message { display:flex; align-items:center; min-height:36px; padding:6px 12px; border-bottom:1px solid var(--border-subtle); }
+  .login-action { display:grid; padding:12px; border-bottom:1px solid var(--border-subtle); }
+  .fixture-note { font-size:12px; color:var(--text-muted); margin:0; padding:10px 12px; }
+  .session-error { position:absolute; bottom:0; left:0; background:var(--surface-panel); color:var(--danger); padding:8px; border:1px solid var(--danger); }
+  footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:6px 12px; min-height:28px; background:var(--surface-header); border-top:1px solid var(--border-strong); font:11px var(--font-data); color:var(--text-secondary); }
+  .version { color:var(--accent); }
+  @media(max-width:720px){ main:has(.atlas-layout){height:auto;min-height:100dvh;} .mode{display:none;} header{justify-content:space-between;} .center:not(.atlas-layout){padding:16px;} }
 </style>

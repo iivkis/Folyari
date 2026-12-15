@@ -6,6 +6,7 @@
   import Button from '../ui/Button.svelte';
   import Status from '../ui/Status.svelte';
   import Diagnostics from '../ui/Diagnostics.svelte';
+  import DataTable from '../ui/DataTable.svelte';
   import { Samples } from './metrics';
   let { leave,busy }:{leave:()=>void|Promise<void>;busy:boolean}=$props();
   let canvas:HTMLCanvasElement;
@@ -110,70 +111,107 @@
 <svelte:window onkeydown={keyboard}/>
 <section class="atlas" id="atlas-view" aria-labelledby="atlas-heading">
   <div class="top">
-    <div><p class="eyebrow">02 / SYSTEM CARTOGRAPHY</p><h1 id="atlas-heading">Stellar Atlas</h1></div>
-    <Status tone={error?'error':'success'}>{error?'Native link unavailable':'Access Granted'}</Status>
+    <h1 id="atlas-heading">Stellar Atlas</h1>
+    <div class="link"><Status tone={error?'error':'success'}>{error?'Native link unavailable':'Access Granted'}</Status></div>
     <Button id="end-session" variant="secondary" onclick={leave} disabled={busy}>End session</Button>
   </div>
   <div class="workspace">
-    <div class="map">
-      <canvas id="atlas-canvas" bind:this={canvas} onpointerdown={select} aria-label="Projected stellar system"></canvas>
-      <div class="map-tag">ORTHOGRAPHIC / XYZ · {azimuth}° / {elevation}°</div>
-      {#if !frame}<div class="loading" role="status">{error?'Atlas unavailable':'Acquiring spatial data…'}</div>{/if}
-      {#if diagnostics}<Diagnostics scene="Stellar Atlas" {...stats} objects={frame?.bodies.length??null} {zoom} close={()=>diagnostics=false}/>{/if}
+    <section class="viewport" aria-label="Spatial viewport">
+      <div class="viewport-bar">
+        <span class="section-label">SYSTEM VIEW</span>
+        <span class="map-tag">XYZ · {azimuth}° / {elevation}°</span>
+        <span class="zoom-readout">{zoom.toFixed(2)}×</span>
+      </div>
+      <div class="map">
+        <canvas id="atlas-canvas" bind:this={canvas} onpointerdown={select} aria-label="Projected stellar system"></canvas>
+        {#if !frame}<div class="loading" role="status">{error?'Atlas unavailable':'Acquiring spatial data…'}</div>{/if}
+        {#if diagnostics}<Diagnostics scene="Stellar Atlas" {...stats} objects={frame?.bodies.length??null} {zoom} close={()=>diagnostics=false}/>{/if}
+      </div>
       <div class="tools">
         <Button variant="secondary" onclick={()=>zoomBy(.8)} aria-label="Zoom out">−</Button>
         <Button variant="secondary" onclick={()=>zoomBy(1.25)} aria-label="Zoom in">+</Button>
         <Button variant="secondary" onclick={()=>rotate(-15)} aria-label="Rotate left">↶</Button>
         <Button variant="secondary" onclick={()=>rotate(15)} aria-label="Rotate right">↷</Button>
         <Button variant="secondary" onclick={()=>{x=0;y=0;zoom=1;azimuth=35;elevation=50;}}>Reset view</Button>
+        <span class="toolbar-spacer"></span>
+        <Button variant="secondary" aria-pressed={diagnostics} onclick={()=>diagnostics=!diagnostics}>F3</Button>
       </div>
-    </div>
-    <aside aria-label="Atlas object and simulation controls">
-      <p class="eyebrow">SYSTEM OBJECTS</p>
-      <div class="objects">
-        {#each (frame?.bodies??[]).slice().sort((a,b)=>a.id-b.id) as item (item.id)}
-          <Button id={'body-'+item.id} variant={item.id===selected?'primary':'secondary'} aria-pressed={item.id===selected} onclick={()=>selected=item.id} onfocus={()=>selected=item.id}>{item.name}</Button>
-        {/each}
-      </div>
+    </section>
+    <aside id="atlas-inspector" aria-label="Atlas object and simulation controls">
+      <section class="block" aria-labelledby="objects-heading">
+        <h2 class="section-label" id="objects-heading">SYSTEM OBJECTS</h2>
+        <div class="objects">
+          {#each (frame?.bodies??[]).slice().sort((a,b)=>a.id-b.id) as item (item.id)}
+            <Button id={'body-'+item.id} variant="secondary" aria-pressed={item.id===selected} onclick={()=>selected=item.id} onfocus={()=>selected=item.id}><span class="object-symbol" class:planet={item.id===2} aria-hidden="true"></span><span class="object-name">{item.name}</span><span class="object-type">{item.kind}</span></Button>
+          {/each}
+        </div>
+      </section>
       {#if body}
-        <h2 id="selected-body">{body.name}</h2><p class="muted">{body.kind} / illustrative model</p>
-        <dl><div><dt>X</dt><dd>{body.position[0].toFixed(3)}</dd></div><div><dt>Y</dt><dd>{body.position[1].toFixed(3)}</dd></div><div><dt>Z</dt><dd>{body.position[2].toFixed(3)}</dd></div><div><dt>Radius</dt><dd>{body.radius.toFixed(2)}</dd></div><div><dt>Orbit</dt><dd>{body.orbit.toFixed(2)}</dd></div><div><dt>Period</dt><dd>{body.period.toFixed(0)} s</dd></div></dl>
+        <section class="block" aria-labelledby="selected-body">
+          <h2 class="section-label" id="selected-body">{body.name}</h2>
+          <div class="table-wrap" id="body-properties">
+            <DataTable label="Object properties" rows={[
+              {key:'X',value:body.position[0].toFixed(3)},
+              {key:'Y',value:body.position[1].toFixed(3)},
+              {key:'Z',value:body.position[2].toFixed(3)},
+              {key:'Radius',value:body.radius.toFixed(2)},
+              {key:'Orbit',value:body.orbit.toFixed(2)},
+              {key:'Period',value:body.period.toFixed(0)+' s'},
+              {key:'Type',value:body.kind}
+            ]}/>
+          </div>
+        </section>
       {/if}
-      <p class="eyebrow">VIEW</p>
-      <div class="pair"><Button id="grid-toggle" variant="secondary" aria-pressed={grid} onclick={()=>grid=!grid}>Grid {grid?'on':'off'}</Button><Button id="orbit-toggle" variant="secondary" aria-pressed={orbits} onclick={()=>orbits=!orbits}>Orbits {orbits?'on':'off'}</Button></div>
-      <label for="inclination" class="muted">Elevation {elevation}°</label>
-      <input id="inclination" type="range" min="15" max="80" step="1" bind:value={elevation}/>
-      <p class="eyebrow">LOCAL SIMULATION</p>
-      <Status>{frame?.paused?'Paused':'Running'} · {frame?.speed??1}×</Status>
-      <div id="sim-seconds" class="telemetry">{frame?.seconds.toFixed(2)??'—'} s</div>
-      <div class="pair"><Button variant="secondary" onclick={()=>control('slower')} disabled={controlling}>Slower</Button><Button variant="secondary" onclick={()=>control('faster')} disabled={controlling}>Faster</Button></div>
-      <Button id="pause-toggle" variant="secondary" onclick={()=>control('pause')} disabled={controlling||!frame}>{frame?.paused?'Resume':'Pause'}</Button>
-      <p class="muted">WASD / arrows · +/- / wheel · Q/E · G/O · Space · [ ] · F3 · Esc</p>
-      <p class="muted">LOCAL MODEL · NOT CANON</p>
+      <section class="block" aria-labelledby="view-heading">
+        <h2 class="section-label" id="view-heading">VIEW / LAYERS</h2>
+        <div class="pair"><Button id="grid-toggle" variant="secondary" aria-pressed={grid} onclick={()=>grid=!grid}>Grid {grid?'on':'off'}</Button><Button id="orbit-toggle" variant="secondary" aria-pressed={orbits} onclick={()=>orbits=!orbits}>Orbits {orbits?'on':'off'}</Button></div>
+        <div class="range-row"><label for="inclination">Elevation</label><span>{elevation}°</span><input id="inclination" type="range" min="15" max="80" step="1" bind:value={elevation}/></div>
+      </section>
+      <section class="block" aria-labelledby="simulation-heading">
+        <h2 class="section-label" id="simulation-heading">LOCAL SIMULATION</h2>
+        <div class="sim-state"><Status>{frame?.paused?'Paused':'Running'} · {frame?.speed??1}×</Status><span id="sim-seconds">{frame?.seconds.toFixed(2)??'—'} s</span></div>
+        <div class="pair"><Button variant="secondary" onclick={()=>control('slower')} disabled={controlling}>Slower</Button><Button variant="secondary" onclick={()=>control('faster')} disabled={controlling}>Faster</Button></div>
+        <div class="pause"><Button id="pause-toggle" variant="secondary" onclick={()=>control('pause')} disabled={controlling||!frame}>{frame?.paused?'Resume':'Pause'}</Button></div>
+      </section>
+      <section class="block" aria-labelledby="keys-heading">
+        <h2 class="section-label" id="keys-heading">CONTROLS</h2>
+        <DataTable label="Keyboard shortcuts" rows={[{key:'Pan',value:'WASD / arrows'},{key:'Zoom',value:'+ / − / wheel'},{key:'Rotate',value:'Q / E'},{key:'Layers',value:'G / O'},{key:'Time',value:'Space / [ ]'},{key:'Diagnostics',value:'F3'},{key:'Return',value:'Esc'}]}/>
+      </section>
+      <p class="model-note">LOCAL MODEL · NOT CANON</p>
     </aside>
   </div>
 </section>
 <style>
-  .atlas{width:100%;height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:var(--space-3);}
-  .top{display:flex;align-items:center;gap:var(--space-4);justify-content:space-between;flex-wrap:wrap;}
-  h1{font-size:clamp(22px,3vw,30px);margin:0;font-weight:600;letter-spacing:-.03em;}
-  h2{font-size:19px;margin:var(--space-3) 0 0;}
-  .eyebrow{font-family:var(--font-data);font-size:10px;letter-spacing:.13em;color:var(--accent);margin:0 0 var(--space-2);}
-  .workspace{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:var(--space-3);}
-  .map{min-width:0;min-height:300px;position:relative;overflow:hidden;border:1px solid var(--border-subtle);border-radius:var(--radius-panel);background:var(--surface-canvas);}
+  .atlas{width:100%;height:100%;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);}
+  .top{display:flex;align-items:center;min-width:0;background:var(--surface-panel);border-bottom:1px solid var(--border-strong);}
+  h1{font-size:18px;margin:0;padding:8px 14px;font-weight:600;flex:1;min-width:0;}
+  .link{padding:0 12px;}
+  .workspace{min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,23vw,360px);}
+  .viewport{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;}
+  .viewport-bar{display:flex;align-items:center;gap:12px;min-width:0;background:var(--surface-header);border-bottom:1px solid var(--border-subtle);}
+  .section-label{font:600 12px var(--font-data);letter-spacing:.04em;color:var(--text-secondary);margin:0;padding:9px 10px;background:var(--surface-header);}
+  .map-tag{font:12px var(--font-data);color:var(--text-secondary);flex:1;min-width:0;}
+  .zoom-readout{font:12px var(--font-data);color:var(--accent);padding:0 10px;}
+  .map{min-width:0;min-height:0;position:relative;overflow:hidden;background:var(--surface-canvas);}
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;}
-  .map-tag,.tools,.loading{position:absolute;z-index:1;}
-  .map-tag{top:12px;left:12px;font:10px var(--font-data);color:var(--text-secondary);pointer-events:none;}
-  .loading{top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text-secondary);}
-  .tools{bottom:12px;left:12px;display:flex;flex-wrap:wrap;gap:6px;}
-  aside{min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--space-2);background:var(--surface-panel);border:1px solid var(--border-subtle);border-radius:var(--radius-panel);padding:var(--space-4);}
-  .objects{display:grid;gap:6px;}
-  .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
-  dl{margin:0 0 var(--space-3);font-size:12px;}dl div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border-subtle);}
-  dt,.muted{color:var(--text-secondary);}dd{font-family:var(--font-data);margin:0;}
-  .muted{font-size:11px;line-height:1.5;margin:0;}
-  .telemetry{font:13px var(--font-data);}
-  input{width:100%;accent-color:var(--accent);}
-  @media(max-width:850px){.workspace{grid-template-columns:minmax(0,1fr) 220px;}.top{gap:8px;}}
-  @media(max-width:680px){.workspace{grid-template-columns:1fr;grid-template-rows:340px auto;}aside{overflow:visible;}.atlas{height:auto;}.map{min-height:340px;}}
+  .loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text-secondary);}
+  .tools{display:flex;flex-wrap:wrap;min-width:0;background:var(--surface-header);border-top:1px solid var(--border-strong);}
+  .toolbar-spacer{flex:1;}
+  aside{min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--surface-panel);border-left:1px solid var(--border-strong);}
+  .block{min-width:0;border-bottom:1px solid var(--border-strong);}
+  .block>.section-label{border-bottom:1px solid var(--border-subtle);}
+  .objects{display:grid;min-width:0;}
+  .object-symbol{width:8px;height:8px;background:#d9bb84;flex:none;}
+  .object-symbol.planet{background:#86bdcf;}
+  .object-name{flex:1;min-width:0;text-align:left;}
+  .object-type{color:var(--text-secondary);font:11px var(--font-data);text-transform:uppercase;}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+  .range-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--border-subtle);font-size:13px;color:var(--text-secondary);}
+  .range-row span{font-family:var(--font-data);}
+  input[type=range]{grid-column:1/-1;width:100%;min-width:0;margin:0;appearance:none;background:var(--surface-input);height:16px;border:1px solid var(--border-subtle);border-radius:0;}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:16px;background:var(--accent);border:1px solid var(--border-strong);border-radius:0;}
+  .sim-state{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border-subtle);font:12px var(--font-data);}
+  .pause{display:grid;}
+  .model-note{margin:0;padding:10px;color:var(--text-muted);font:11px var(--font-data);}
+  @media(max-width:720px){.atlas{height:auto;}.workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:380px auto;}aside{overflow:visible;border-left:0;border-top:1px solid var(--border-strong);}.link{padding:0 6px;}.section-label{letter-spacing:0;}}
 </style>

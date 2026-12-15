@@ -149,7 +149,9 @@ def view_geometry(session):
         const r = c.getBoundingClientRect();
         return {x:r.x,y:r.y,w:r.width,h:r.height,cw:c.clientWidth,ch:c.clientHeight,
           bw:c.width,bh:c.height,dpr:devicePixelRatio,iw:innerWidth,ih:innerHeight,
-          scroll:document.documentElement.scrollWidth};
+          scroll:document.documentElement.scrollWidth,
+          inspectorScroll:document.querySelector("#atlas-inspector").scrollWidth,
+          inspectorWidth:document.querySelector("#atlas-inspector").clientWidth};
     """)
 
 def check_raster(g):
@@ -158,6 +160,7 @@ def check_raster(g):
     assert g["bw"] == max(1, math.floor(g["cw"]*scale))
     assert g["bh"] == max(1, math.floor(g["ch"]*scale))
     assert g["scroll"] <= g["iw"] + 1, "Horizontal overflow"
+    assert g["inspectorScroll"] <= g["inspectorWidth"] + 1, "Inspector horizontal overflow"
 
 def run(session):
     hwnd, process = wait(window_process, "native application window")
@@ -167,6 +170,7 @@ def run(session):
     try:
         wait(lambda: session.js("return !document.querySelector('#login-submit')?.disabled && !!document.querySelector('#login-submit')"), "native login ready")
         assert session.js("return document.querySelector('#access-key').type") == "password"
+        assert session.js("return [...document.querySelectorAll(\'#login-form button, #login-form input\')].every(e=>getComputedStyle(e).borderRadius===\'0px\')"), "Square login controls"
         session.screenshot("01-login")
         session.click("#operator")
         session.type("#operator", "operator")
@@ -190,7 +194,7 @@ def run(session):
 
         # A true pointer click on a projected planet, calculated independently from
         # displayed world coordinates and the documented default camera.
-        xyz = session.js("return [...document.querySelectorAll('aside dl dd')].slice(0,3).map(x=>Number(x.textContent))")
+        xyz = session.js("return [...document.querySelectorAll('#body-properties td')].slice(0,3).map(x=>Number(x.textContent))")
         assert len(xyz) == 3 and all(math.isfinite(x) for x in xyz)
         session.click("#body-0")
         a, e = math.radians(35), math.radians(50)
@@ -208,7 +212,7 @@ def run(session):
         session.key("\ue033")  # F3
         wait(lambda: session.element("#engine-diagnostics"), "F3")
         wait(lambda: session.js("""
-            return [...document.querySelectorAll('#engine-diagnostics dd')].some(x=>x.textContent.includes(' ms'))
+            return [...document.querySelectorAll('#engine-diagnostics td')].some(x=>x.textContent.includes(' ms'))
         """), "measured diagnostics")
         session.screenshot("03-diagnostics")
         session.key("\ue033")

@@ -19,4 +19,4 @@
     <Status tone="error">Error</Status>
   </div>
 </Panel>
-<style>.stack { display: grid; gap: var(--space-3); }</style>
+<style>h2 { margin:0; padding:12px; background:var(--surface-header); border-bottom:1px solid var(--border-subtle); font-size:16px; } .stack { display:grid; gap:var(--space-2); padding:12px; }</style>
