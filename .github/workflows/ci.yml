@@ -54,9 +54,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: apps/desktop/.nvmrc
-      - name: Audit locked npm dependencies and prepare compatible repair if needed
+      - name: Audit locked npm dependencies
         working-directory: apps/desktop
-        run: python3 ../../scripts/audit_npm.py
+        run: npm audit --package-lock-only --json
   rust-audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

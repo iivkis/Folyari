@@ -13,7 +13,7 @@ assert not packages["engine"]["dependencies"]
 assert {d["name"] for d in packages["folyari"]["dependencies"]} == {"engine"}
 assert {d["name"] for d in packages["folyari-desktop"]["dependencies"]} == {"folyari", "serde", "tauri", "tauri-build"}
 for package in packages.values():
-    assert package["version"] == "0.1.3"
+    assert package["version"] == "0.1.4"
     assert package["license"] is None
     assert (Path(package["manifest_path"]).parent / package["license_file"]).resolve() == ROOT / "LICENSE"
 lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
