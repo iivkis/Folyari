@@ -92,11 +92,11 @@
     }
     function draw(now:number){
       if(!alive)return;
+      const begin=performance.now();
       const presentation=snapshots.at(now);
       if(!document.hidden&&presentation&&ctx){
         if(lastFrame!==null){const dt=now-lastFrame;intervals.add(dt);longFrames.add(dt>25?1:0);}
         lastFrame=now;
-        const begin=performance.now();
         const [w,h]=rasterSize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio);
         if(w&&h){
           if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;

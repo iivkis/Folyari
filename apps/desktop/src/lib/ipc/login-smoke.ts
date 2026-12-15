@@ -4,6 +4,7 @@ import { sessionActive } from './session';
 import { readAtlas, controlAtlas } from './atlas';
 import { stars, paint, SPACE_BACKGROUND } from '../graphics/starfield';
 import { renderExperiments } from '../graphics/benchmark';
+import { paintAtlas } from '../graphics/atlas';
 import { bodyPixels,spriteSpec,paintBody } from '../graphics/body-art';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -102,6 +103,14 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
     const a=centroid(24,dpr),b=centroid(24+.25/dpr,dpr),c=centroid(24+.5/dpr,dpr);
     assert(b>a&&c>b,'Subpixel sprite centroid moves at DPR '+dpr);
   }
+  const rasterCanvas=document.createElement('canvas');rasterCanvas.width=320;rasterCanvas.height=240;
+  const rasterCtx=rasterCanvas.getContext('2d',{alpha:false});assert(rasterCtx,'Geometry comparison canvas');
+  const fixed=stars(10);
+  paintAtlas(rasterCtx,320,240,aFrame,fixed,0,2,true,true,false);
+  const uncached=rasterCtx.getImageData(0,0,320,240).data;
+  paintAtlas(rasterCtx,320,240,aFrame,fixed,0,2,true,true,true);
+  const cached=rasterCtx.getImageData(0,0,320,240).data;
+  assert(uncached.every((v,i)=>v===cached[i]),'Cached geometry is pixel-equivalent');
   const report=await renderExperiments(liveIntervals);
   assert(report.rows.length===12,'Complete performance matrix');
   element<HTMLButtonElement>('grid-toggle').click();

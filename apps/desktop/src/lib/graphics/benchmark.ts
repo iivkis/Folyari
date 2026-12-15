@@ -32,6 +32,6 @@ export async function renderExperiments(liveIntervals:number[]=[]){
       await new Promise(resolve=>setTimeout(resolve,0));
     }
   }
-  return {userAgent:navigator.userAgent,devicePixelRatio:navigator.devicePixelRatio,liveRaf:summarize(liveIntervals),
+  return {userAgent:navigator.userAgent,devicePixelRatio:window.devicePixelRatio,liveRaf:summarize(liveIntervals),
     workload:'detached Canvas 2D, synthetic fractional motion and changing texture phase, cached vs uncached geometry, 4 warmup + 20 submit samples per mode',rows};
 }
