@@ -141,6 +141,26 @@ class TerminalLifecycle(unittest.TestCase):
         self.assertIn(b"Zoom:N/A", output)
         self.assertIn(b"Marker:Braille", output)
 
+    def test_over_budget_frame_still_accepts_input(self):
+        code, output = self.exercise([PROBE, "slow"], actions=((b"Ready", b"\x1b"),))
+        self.assertEqual(code, 0)
+        self.assertIn(b"Lifecycle", output)
+
+    def test_atlas_render_diagnostics_and_small_resize(self):
+        code, output = self.exercise([APP], actions=(
+            (b"LOGIN", b"operator\tdemo\r"),
+            (b"Granted", b"\x1bOR"),
+            (b"Objects:3", b"\x1bOR"),
+            (b"STELLAR", (20, 8)),
+            (b"Window", (80, 24)),
+            (b"Granted", b"\x1b"),
+            (b"LOGIN", b"\x1b"),
+        ))
+        self.assertEqual(code, 0)
+        for label in (b"Fol", b"Yari", b"Hano-Folyari", b"Scene:Stellar", b"Objects:3", b"Marker:Braille"):
+            self.assertIn(label, output)
+        self.assertTrue(any(0x2801 <= ord(ch) <= 0x28ff for ch in output.decode("utf-8", errors="replace")))
+
     def test_update_error(self):
         code, output = self.exercise([PROBE, "error"])
         self.assertNotEqual(code, 0)

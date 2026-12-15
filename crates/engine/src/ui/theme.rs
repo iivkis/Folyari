@@ -28,6 +28,9 @@ impl Default for Theme {
 }
 
 impl Theme {
+    /// Accent shared by UI focus and selected graphical objects.
+    pub fn accent_color(&self) -> Color { self.accent }
+
     pub(crate) fn style(&self, tone: Tone) -> Style {
         let base = Style::default().bg(self.background);
         match tone {

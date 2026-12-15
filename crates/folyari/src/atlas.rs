@@ -149,7 +149,7 @@ impl Atlas {
         let selected = BODIES[self.selected];
         let mut highlight = Layer::default();
         highlight.push(Primitive::Circle { center: selected.position(time),
-            radius: selected.radius + 0.3, color: Color::Cyan });
+            radius: selected.radius + 0.3, color: self.theme.accent_color() });
         canvas.push(highlight);
 
         let mut labels = Layer::default();
@@ -234,8 +234,8 @@ impl Scene for Atlas {
         screen.label(layout.control(4, 0, 2), if self.grid { "[G] Grid:ON" } else { "[G] Grid:OFF" }, Tone::Accent, &self.theme);
         screen.label(layout.control(4, 1, 2), if self.orbits { "[O] Orbit:ON" } else { "[O] Orbit:OFF" }, Tone::Accent, &self.theme);
         screen.label(layout.control(5, 0, 3), if self.clock.paused() { "PAUSED" } else { "RUNNING" }, Tone::Accent, &self.theme);
-        screen.label(layout.control(5, 1, 3), "[-] slower", Tone::Accent, &self.theme);
-        screen.label(layout.control(5, 2, 3), "[+] faster", Tone::Accent, &self.theme);
+        screen.label(layout.control(5, 1, 3), "[ slower", Tone::Accent, &self.theme);
+        screen.label(layout.control(5, 2, 3), "] faster", Tone::Accent, &self.theme);
         screen.label(layout.row(6), &format!("Time {:.3}x | Zoom {:.2}x", self.clock.speed(), self.camera.zoom()), Tone::Normal, &self.theme);
         screen.label(layout.row(7), "WASD +/- Tab Space [] Esc", Tone::Muted, &self.theme);
         let status = self.last_resize.map_or_else(|| "LOCAL MODEL - NOT CANON".into(), |(w,h)| format!("RESIZE={w}x{h}"));

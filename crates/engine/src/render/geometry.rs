@@ -35,7 +35,7 @@ impl Viewport {
         }
         let half_width = half_height * f64::from(area.width)
             / (f64::from(area.height) * cell_height_over_width);
-        if !half_width.is_finite() || half_width <= 0.0 {
+        if !(2.0 * half_width).is_finite() || half_width <= 0.0 || !(2.0 * half_height).is_finite() {
             return None;
         }
         Some(Self { left: -half_width, right: half_width, bottom: -half_height, top: half_height })
@@ -95,6 +95,7 @@ mod tests {
         assert_eq!(resized.at(1.0, 1.0), Point::new(1.0, 1.0));
         assert!(Viewport::fit(Rect::new(0, 0, 1, 1), 1.0, 2.0).is_none());
         assert!(Viewport::fit(Rect::new(0, 0, 40, 20), f64::NAN, 2.0).is_none());
+        assert!(Viewport::fit(Rect::new(0, 0, 40, 20), f64::MAX, 2.0).is_none());
     }
 
     #[test]

@@ -25,8 +25,10 @@ jobs:
       - run: cargo build -p engine --locked
       - run: cargo test -p engine --locked
       - run: cargo build -p engine --example lifecycle_probe --locked
-      - name: Terminal lifecycle (Linux PTY)
-        run: python3 tests/terminal_lifecycle.py
+      - name: Workspace dependency and license contract
+        run: python3 tests/dependency_contract.py
+      - name: Terminal lifecycle (offline Linux PTY)
+        run: sudo -n unshare --net --setuid "$(id -u)" --setgid "$(id -g)" -- python3 tests/terminal_lifecycle.py
       - name: Renderer comparison (release TestBackend)
         run: cargo test -p engine --release --locked render::experiments::marker_comparison -- --ignored --nocapture
 

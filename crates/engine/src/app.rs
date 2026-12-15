@@ -1,6 +1,7 @@
 use std::{
     io::{self, stdout},
     num::NonZeroU16,
+    thread,
     time::{Duration, Instant},
 };
 
@@ -10,6 +11,7 @@ use ratatui::{Terminal, backend::CrosstermBackend};
 use crate::{Event, KeyCode, KeyEventKind, Scene, Screen, diagnostics::{Diagnostics, FrameMetrics}, scene::SceneManager, terminal::Session};
 
 const DEFAULT_FPS: NonZeroU16 = NonZeroU16::new(60).unwrap();
+const MAX_EVENTS_PER_FRAME: usize = 128;
 
 /// Runs one active scene until it requests exit or an error occurs.
 /// Terminal ownership, input polling, scene transitions and frame pacing are
@@ -27,9 +29,31 @@ pub fn run_with_fps(initial: impl Scene + 'static, target: NonZeroU16) -> io::Re
         let mut terminal = Terminal::new(CrosstermBackend::new(stdout()))?;
         let mut scenes = SceneManager::start(Box::new(initial))?;
         let result = (|| {
-            let mut previous = None;
+            let mut previous: Option<Instant> = None;
             let mut last_work = None;
             loop {
+                // Wait for the next frame and dispatch input before Update.
+                // Even if rendering already exceeded the budget, poll with
+                // zero timeout so input cannot starve under sustained load.
+                // Bound the batch so continuous input cannot starve rendering.
+                if let Some(start) = previous {
+                    for _ in 0..MAX_EVENTS_PER_FRAME {
+                        let remaining = remaining_frame_time(interval, start.elapsed());
+                        if !event::poll(remaining)? { break; }
+                        if let Some(event) = Event::from_terminal(event::read()?) {
+                            if let Event::Key(key) = event
+                                && key.code == KeyCode::F(3)
+                            {
+                                if key.kind == KeyEventKind::Press { diagnostics.toggle(); }
+                                continue;
+                            }
+                            if diagnostics.captures(event) { continue; }
+                            if !scenes.dispatch(event)? { return Ok(()); }
+                        }
+                    }
+                    let remaining = remaining_frame_time(interval, start.elapsed());
+                    if !remaining.is_zero() { thread::sleep(remaining); }
+                }
                 let frame_start = Instant::now();
                 let elapsed = previous.map(|start| frame_start.duration_since(start));
                 previous = Some(frame_start);
@@ -46,22 +70,7 @@ pub fn run_with_fps(initial: impl Scene + 'static, target: NonZeroU16) -> io::Re
                     diagnostics.render(&mut screen, scenes.diagnostics());
                 })?;
                 last_work = Some((update, render_start.elapsed()));
-                loop {
-                    let remaining = remaining_frame_time(interval, frame_start.elapsed());
-                    if remaining.is_zero() || !event::poll(remaining)? {
-                        break;
-                    }
-                    if let Some(event) = Event::from_terminal(event::read()?) {
-                        if let Event::Key(key) = event
-                            && key.code == KeyCode::F(3)
-                        {
-                            if key.kind == KeyEventKind::Press { diagnostics.toggle(); }
-                            continue;
-                        }
-                        if diagnostics.captures(event) { continue; }
-                        if !scenes.dispatch(event)? { return Ok(()); }
-                    }
-                }
+
             }
         })();
         result.and(scenes.finish())

@@ -66,7 +66,10 @@ impl Diagnostics {
     pub(crate) fn render(&mut self, screen: &mut Screen<'_, '_>, info: SceneInfo) {
         let bounds = screen.area();
         self.area = Rect::new(bounds.x, bounds.y, bounds.width.min(36), bounds.height.min(13));
-        if !self.visible || self.area.width < 3 || self.area.height < 3 { return; }
+        if !self.visible || self.area.width < 3 || self.area.height < 3 {
+            self.area = Rect::default();
+            return;
+        }
         screen.panel(self.area, "DIAGNOSTICS", &self.theme);
         let lines = self.lines(screen.size(), info);
         let target = format!("Target:{} FPS | F3 close", self.target);
@@ -125,6 +128,7 @@ mod tests {
         d.toggle();
         terminal.backend_mut().resize(1,1);
         terminal.draw(|frame| d.render(&mut Screen::new(frame), info))?;
+        assert_eq!(d.area, Rect::default());
         Ok(())
     }
 }

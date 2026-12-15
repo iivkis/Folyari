@@ -14,7 +14,7 @@ FOLYARI is currently in pre-release development. The first milestone is an indep
 
 All development takes place on the `dev` branch until the first release. The `main` branch is reserved for releases. Development is agent-driven, with automated testing and acceptance through GitHub Actions CI.
 
-### Engine v0.0.7
+### Engine v0.1.0 — technical prototype
 
 The Cargo workspace contains an independent `engine` library and a `folyari` application. The engine provides terminal lifecycle, input events, scene management, rendering, reusable text fields, buttons, panels, focus and a semantic theme. FOLYARI uses these to implement a local Login and an interactive Stellar Atlas.
 
@@ -64,9 +64,11 @@ cargo build --workspace
 cargo run -p folyari
 ```
 
-These commands describe development usage; technical acceptance is exclusively automated in GitHub Actions. The initial CI configuration uses Ubuntu 24.04 and a Linux PTY harness for keyboard and mouse login, failed and successful login, Atlas pause, session clearing, resize, normal exit, error, unwinding panic, and partial initialization failure. Other platforms and physical terminal/font compatibility remain unverified. Restoration cannot be guaranteed when the process is forcibly terminated or the output device fails.
+These commands describe development usage; technical acceptance is exclusively automated in GitHub Actions. CI uses Ubuntu 24.04, TestBackend and a Linux PTY harness executed in an isolated network namespace. The harness covers keyboard and mouse login, failed and successful login, Atlas labels and F3, pause, session clearing, small resize, input during overloaded frames, normal exit, error, unwinding panic, and partial initialization failure. A dependency-contract check records third-party license metadata and verifies the two workspace packages and their direct dependency boundaries. Other platforms and physical terminal/font compatibility remain unverified. Restoration cannot be guaranteed when the process is forcibly terminated or the output device fails.
 
-This is a development milestone, not a game release. Authoritative world simulation is not implemented at this stage. CI results for the current commit determine its acceptance.
+The runtime performs a bounded input phase before update and rendering, including nonblocking input polls if a frame exceeds its budget. The project still uses the shared Engine API, with game-specific state in FOLYARI. The project-level license has not been modified; a separate owner decision on the published license text remains necessary if not already recorded in Engineering Standards. The automated license metadata check does not establish legal compatibility or absence of known vulnerabilities.
+
+This is a technical prototype milestone, not a game release. Authoritative world simulation is not implemented at this stage. CI results for the current commit determine its acceptance.
 
 ## License
 
