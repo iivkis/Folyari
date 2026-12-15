@@ -7,6 +7,9 @@ mod screen;
 mod terminal;
 pub mod ui;
 pub mod render;
+pub mod camera;
+pub mod time;
+pub mod animation;
 
 pub use app::run;
 pub use event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};

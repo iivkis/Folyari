@@ -1,5 +1,6 @@
 //! Local demonstration login. This is not an authentication system.
-use std::{cell::Cell, io};
+use std::{cell::Cell, io, time::Duration};
+use engine::time::Clock;
 use engine::{Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind, Scene, Screen, Transition,
     ui::{Button, Field, Focus, Rect, Theme, Tone, centered, hit}};
 
@@ -29,12 +30,13 @@ pub struct Login {
     denied: bool,
     theme: Theme,
     area: Cell<Rect>,
+    clock: Clock,
 }
 
 impl Default for Login {
     fn default() -> Self {
         Self { operator: Field::new(false, 64), key: Field::new(true, 64),
-            focus: Focus::new(3), denied: false, theme: Theme::default(), area: Cell::new(Rect::default()) }
+            focus: Focus::new(3), denied: false, theme: Theme::default(), area: Cell::new(Rect::default()), clock: Clock::default() }
     }
 }
 
@@ -81,6 +83,11 @@ impl Scene for Login {
         Ok(Transition::Stay)
     }
 
+    fn update(&mut self, delta: Duration) -> io::Result<()> {
+        self.clock.advance(delta);
+        Ok(())
+    }
+
     fn render(&self, screen: &mut Screen<'_, '_>) {
         let area = screen.area();
         self.area.set(area);
@@ -88,7 +95,7 @@ impl Scene for Login {
             screen.text("Window too small\nEsc - Exit");
             return;
         };
-        stars::render(screen);
+        stars::render(screen, self.clock.real_elapsed().as_secs_f64());
         screen.panel(layout.panel, "FOLYARI", &self.theme);
         screen.label(layout.row(1), "LOGIN", Tone::Accent, &self.theme);
         screen.label(layout.row(2), "Operator ID", Tone::Normal, &self.theme);
