@@ -36,12 +36,38 @@ function selectionColor(ctx:CanvasRenderingContext2D):string {
   selectionColors.set(ctx,color);
   return color;
 }
-export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:Frame,field:Star[],seconds:number,selected:number,grid:boolean,orbits:boolean){
+interface GeometryCache {
+  canvas:HTMLCanvasElement; key:string; grid:Frame['grid']; orbits:Frame['orbits']; dimensions:string;
+}
+const geometries=new WeakMap<CanvasRenderingContext2D,GeometryCache>();
+function drawGeometry(ctx:CanvasRenderingContext2D,w:number,h:number,frame:Frame,grid:boolean,orbits:boolean){
+  const point=([x,y]:Point):Point=>[x*w/frame.width,y*h/frame.height];
+  if(grid){ctx.fillStyle='#293957';for(const [a,b] of frame.grid)line(ctx,point(a),point(b),w,h);}
+  if(orbits){ctx.fillStyle='#526889';for(const path of frame.orbits)for(let i=1;i<path.length;i++)line(ctx,point(path[i-1]),point(path[i]),w,h);}
+}
+function paintGeometry(ctx:CanvasRenderingContext2D,w:number,h:number,frame:Frame,grid:boolean,orbits:boolean){
+  if(!grid&&!orbits)return;
+  const dimensions=[w,h,frame.width,frame.height,grid,orbits].join(':');
+  let cached=geometries.get(ctx);
+  if(!cached||cached.dimensions!==dimensions||cached.grid!==frame.grid||cached.orbits!==frame.orbits){
+    const key=dimensions+JSON.stringify([grid?frame.grid:null,orbits?frame.orbits:null]);
+    if(!cached||cached.key!==key){
+      const canvas=cached?.canvas??ctx.canvas.ownerDocument.createElement('canvas');
+      canvas.width=w;canvas.height=h;
+      const raster=canvas.getContext('2d');
+      if(!raster){drawGeometry(ctx,w,h,frame,grid,orbits);return;}
+      drawGeometry(raster,w,h,frame,grid,orbits);
+      cached={canvas,key,grid:frame.grid,orbits:frame.orbits,dimensions};
+      geometries.set(ctx,cached);
+    }else{cached.grid=frame.grid;cached.orbits=frame.orbits;}
+  }
+  ctx.drawImage(cached.canvas,0,0);
+}
+export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:Frame,field:Star[],seconds:number,selected:number,grid:boolean,orbits:boolean,cacheGeometry=true){
   paint(ctx,w,h,field,seconds);
   const sx=w/frame.width,sy=h/frame.height,scale=Math.min(sx,sy);
   const point=([x,y]:Point):Point=>[x*sx,y*sy];
-  if(grid){ctx.fillStyle='#293957';for(const [a,b] of frame.grid)line(ctx,point(a),point(b),w,h);}
-  if(orbits){ctx.fillStyle='#526889';for(const path of frame.orbits)for(let i=1;i<path.length;i++)line(ctx,point(path[i-1]),point(path[i]),w,h);}
+  if(cacheGeometry)paintGeometry(ctx,w,h,frame,grid,orbits);else drawGeometry(ctx,w,h,frame,grid,orbits);
   const primary=frame.bodies.find(b=>b.id===0);
   for(const b of frame.bodies){
     const [x,y]=point(b.screen),r=Math.max(.75,b.screenRadius*scale);
@@ -55,7 +81,10 @@ export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:
   if(b){
     const [x,y]=point(b.screen),r=b.screenRadius*scale+6*scale;
     ctx.fillStyle=selectionColor(ctx);
-    for(const [a,z] of [[[x-r,y-r],[x-r+6*scale,y-r]],[[x-r,y-r],[x-r,y-r+6*scale]],[[x+r,y+r],[x+r-6*scale,y+r]],[[x+r,y+r],[x+r,y+r-6*scale]]] as [Point,Point][])line(ctx,a,z,w,h);
+    const edge=6*scale;
+    // Fractional axis-aligned corners follow the same presentation position as the sprite.
+    ctx.fillRect(x-r,y-r,edge,1);ctx.fillRect(x-r,y-r,1,edge);
+    ctx.fillRect(x+r-edge+1,y+r,edge,1);ctx.fillRect(x+r,y+r-edge+1,1,edge);
   }
   // Non-pixelated text, clipped to viewport and checked for label collisions.
   ctx.font=Math.max(11,Math.round(13*scale))+'px sans-serif';ctx.textBaseline='top';

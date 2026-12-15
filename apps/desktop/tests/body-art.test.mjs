@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyPixels, spriteSpec, lightSector, visualPhase, MAX_SPRITE } from '../src/lib/graphics/body-art.ts';
+import { bodyPixels, spriteSpec, lightSector, visualPhase, textureSamples, MAX_SPRITE } from '../src/lib/graphics/body-art.ts';
 
 test('sprites are bounded, deterministic and use native pixel detail at ordinary zoom',()=>{
   const spec=spriteSpec(24,'fol');
@@ -35,4 +35,16 @@ test('large sprite and invalid-input boundaries',()=>{
   const spec=spriteSpec(900,'hano');
   assert.equal(bodyPixels('hano',spec,0,0).byteLength,MAX_SPRITE**2*4);
   assert.throws(()=>bodyPixels('fol',{size:MAX_SPRITE+1,radius:30,extent:2},0,0));
+});
+
+test('continuous phase and lighting weights are bounded and wrap correctly',()=>{
+  for(const time of [0,.125,.249,.25,1,511.9,512,512.1])for(const sector of [0,.25,31.75,32])for(const large of [false,true]){
+    const samples=textureSamples(time,sector,large,'hano');
+    assert.ok(samples.length>=1&&samples.length<=4);
+    assert.ok(Math.abs(samples.reduce((sum,s)=>sum+s.weight,0)-1)<1e-10);
+    assert.ok(samples.every(s=>s.weight>0&&s.sector>=0&&s.sector<32));
+    assert.ok(Math.abs(samples.reduce((sum,s)=>sum+s.phase*s.weight,0)-time*4)<1e-9);
+  }
+  assert.equal(lightSector(1,1),4);
+  assert.ok(lightSector(1,.1)>0&&lightSector(1,.1)<1);
 });

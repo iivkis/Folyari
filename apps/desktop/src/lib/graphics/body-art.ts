@@ -1,6 +1,6 @@
 /** Procedural presentation-only sphere art. No orbital, climate or physical simulation here.
  * Texture geography, rotation, colors and halo strength are illustrative.
- * Work and memory are bounded: only one sprite per body is retained per Canvas context.
+ * Work and memory are bounded: at most four endpoint sprites and one blend surface per body/context.
  */
 export type Appearance = 'fol' | 'yari' | 'hano';
 type RGB = readonly [number, number, number];
@@ -44,13 +44,13 @@ export function spriteSpec(radius:number,appearance:Appearance):SpriteSpec {
 }
 export function lightSector(dx:number,dy:number):number {
   if(!Number.isFinite(dx)||!Number.isFinite(dy)||Math.hypot(dx,dy)<1e-6)return 20;
-  return (Math.round(Math.atan2(dy,dx)*32/(2*Math.PI))+32)%32;
+  return (Math.atan2(dy,dx)*32/(2*Math.PI)+32)%32;
 }
-/** Integer phase buckets avoid regenerating a detailed texture at every RAF.
+/** Integer texture endpoints avoid regenerating a detailed texture at every RAF.
  * A zero presentation time (reduced motion / fixed fixture) is stable.
  */
 export function visualPhase(seconds:number):number {
-  return Number.isFinite(seconds)?Math.max(0,Math.floor(seconds*4))%2048:0;
+  return Number.isFinite(seconds)?Math.max(0,Math.floor(seconds*4)):0;
 }
 export function bodyPixels(appearance:Appearance,spec:SpriteSpec,phase:number,sector:number):Uint8ClampedArray {
   const {size,radius,extent}=spec;
@@ -104,27 +104,55 @@ export function bodyPixels(appearance:Appearance,spec:SpriteSpec,phase:number,se
   }
   return bytes;
 }
-interface CachedSprite { key:string; canvas:HTMLCanvasElement }
-const cache=new WeakMap<CanvasRenderingContext2D,Map<Appearance,CachedSprite>>();
+/** Continuous presentation weights over a bounded set of expensive texture samples. */
+export function textureSamples(seconds:number,sector:number,large:boolean,appearance:Appearance){
+  const value=Number.isFinite(seconds)?Math.max(0,seconds*4):0,step=large?4:1;
+  const phase=Math.floor(visualPhase(seconds)/step)*step,t=(value-phase)/step;
+  const light=appearance==='hano'&&Number.isFinite(sector)?((sector%32)+32)%32:0;
+  const direction=Math.floor(light),u=light-direction;
+  return [{phase,sector:direction,weight:(1-t)*(1-u)},
+    {phase:phase+step,sector:direction,weight:t*(1-u)},
+    {phase,sector:(direction+1)%32,weight:(1-t)*u},
+    {phase:phase+step,sector:(direction+1)%32,weight:t*u}].filter(s=>s.weight>0);
+}
+interface SpriteCache { size:number; endpoints:Map<string,HTMLCanvasElement>; mixed:HTMLCanvasElement; }
+const cache=new WeakMap<CanvasRenderingContext2D,Map<Appearance,SpriteCache>>();
+function makeCanvas(ctx:CanvasRenderingContext2D,size:number){
+  const canvas=ctx.canvas.ownerDocument.createElement('canvas');canvas.width=size;canvas.height=size;return canvas;
+}
 export function paintBody(ctx:CanvasRenderingContext2D,appearance:Appearance,x:number,y:number,r:number,seconds:number,sector:number):void {
-  const spec=spriteSpec(r,appearance),phase=visualPhase(seconds);
-  // Coarse phase refresh for exceptionally large zooms. A stable 0 stays 0.
-  const bucket=spec.size>256?Math.floor(phase/4)*4:phase;
-  const key=spec.size+':'+bucket+':'+(appearance==='hano'?sector:0);
+  const spec=spriteSpec(r,appearance),samples=textureSamples(seconds,sector,spec.size>256,appearance);
   let sprites=cache.get(ctx);
   if(!sprites){sprites=new Map();cache.set(ctx,sprites);}
   let sprite=sprites.get(appearance);
-  if(!sprite||sprite.key!==key){
-    const canvas=ctx.canvas.ownerDocument.createElement('canvas');
-    canvas.width=spec.size;canvas.height=spec.size;
-    const raster=canvas.getContext('2d');
+  if(!sprite||sprite.size!==spec.size){sprite={size:spec.size,endpoints:new Map(),mixed:makeCanvas(ctx,spec.size)};sprites.set(appearance,sprite);}
+  const key=(s:{phase:number;sector:number})=>s.phase+':'+s.sector;
+  const keep=new Set(samples.map(key));
+  for(const k of sprite.endpoints.keys())if(!keep.has(k))sprite.endpoints.delete(k);
+  for(const sample of samples){
+    const k=key(sample);
+    if(sprite.endpoints.has(k))continue;
+    const canvas=makeCanvas(ctx,spec.size),raster=canvas.getContext('2d');
     if(!raster)return;
     const image=raster.createImageData(spec.size,spec.size);
-    image.data.set(bodyPixels(appearance,spec,bucket,sector));
-    raster.putImageData(image,0,0);
-    sprite={key,canvas};sprites.set(appearance,sprite);
+    image.data.set(bodyPixels(appearance,spec,sample.phase,sample.sector));
+    raster.putImageData(image,0,0);sprite.endpoints.set(k,canvas);
   }
-  const span=Math.max(3,Math.round(r*spec.extent*2));
+  let source=sprite.endpoints.get(key(samples[0]))!;
+  if(samples.length>1){
+    const raster=sprite.mixed.getContext('2d');
+    if(!raster)return;
+    raster.clearRect(0,0,spec.size,spec.size);
+    // Add premultiplied weighted RGBA, then composite once onto the scene.
+    raster.globalCompositeOperation='lighter';
+    for(const sample of samples){raster.globalAlpha=sample.weight;raster.drawImage(sprite.endpoints.get(key(sample))!,0,0);}
+    raster.globalAlpha=1;raster.globalCompositeOperation='source-over';source=sprite.mixed;
+  }
+  const span=Math.max(3,r*spec.extent*2);
+  // At native raster size, low-quality interpolation affects only fractional pixel edges.
+  // Very large sprites retain nearest-neighbor LOD rather than blurring enlarged texels.
+  ctx.imageSmoothingEnabled=span<=spec.size*1.25;
+  ctx.imageSmoothingQuality='low';
+  ctx.drawImage(source,x-span/2,y-span/2,span,span);
   ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(sprite.canvas,Math.round(x-span/2),Math.round(y-span/2),span,span);
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { readAtlas,controlAtlas,type Frame,type Control } from '../ipc/atlas';
+  import { readAtlas,controlAtlas,type Frame,type Control,type View } from '../ipc/atlas';
   import { stars,rasterSize } from './starfield';
   import { paintAtlas,pick } from './atlas';
   import Button from '../ui/Button.svelte';
@@ -8,15 +8,17 @@
   import Diagnostics from '../ui/Diagnostics.svelte';
   import DataTable from '../ui/DataTable.svelte';
   import { Samples } from './metrics';
+  import { SnapshotBuffer,viewKey,PRESENTATION_DELAY_MS } from './interpolation';
   let { leave,busy }:{leave:()=>void|Promise<void>;busy:boolean}=$props();
   let canvas:HTMLCanvasElement;
   let frame=$state.raw<Frame|null>(null);
   let displayed:Frame|null=null;
+  const snapshots=new SnapshotBuffer();
   let diagnostics=$state(false);
-  const intervals=new Samples(),preparation=new Samples(),renders=new Samples(),roundTrips=new Samples(),updates=new Samples(),projections=new Samples();
-  let stats=$state({interval:intervals.stats(),prepare:preparation.stats(),render:renders.stats(),ipc:roundTrips.stats(),update:updates.stats(),projection:projections.stats(),width:0,height:0,bufferWidth:0,bufferHeight:0,dpr:1});
+  const intervals=new Samples(),preparation=new Samples(),renders=new Samples(),roundTrips=new Samples(),updates=new Samples(),projections=new Samples(),snapshotIntervals=new Samples(),snapshotAges=new Samples(),longFrames=new Samples();
+  let stats=$state({interval:intervals.stats(),prepare:preparation.stats(),render:renders.stats(),ipc:roundTrips.stats(),update:updates.stats(),projection:projections.stats(),snapshotInterval:snapshotIntervals.stats(),snapshotAge:snapshotAges.stats(),longFrame:longFrames.stats(),presentationDelay:PRESENTATION_DELAY_MS,width:0,height:0,bufferWidth:0,bufferHeight:0,dpr:1});
   function publishMetrics(){
-    stats={interval:intervals.stats(),prepare:preparation.stats(),render:renders.stats(),ipc:roundTrips.stats(),update:updates.stats(),projection:projections.stats(),width:canvas.clientWidth,height:canvas.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height,dpr:devicePixelRatio};
+    stats={interval:intervals.stats(),prepare:preparation.stats(),render:renders.stats(),ipc:roundTrips.stats(),update:updates.stats(),projection:projections.stats(),snapshotInterval:snapshotIntervals.stats(),snapshotAge:snapshotAges.stats(),longFrame:longFrames.stats(),presentationDelay:PRESENTATION_DELAY_MS,width:canvas.clientWidth,height:canvas.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height,dpr:devicePixelRatio};
   }
   let selected=$state(0),grid=$state(false),orbits=$state(true);
   let zoom=$state(1),azimuth=$state(35),elevation=$state(50);
@@ -68,22 +70,31 @@
     const field=stars(900),motion=matchMedia('(prefers-reduced-motion: reduce)');
     let alive=true,raf=0,timer:ReturnType<typeof setTimeout>|undefined;
     const start=performance.now();
-    let lastFrame:number|null=null,lastPublish=0;
+    let lastFrame:number|null=null,lastPublish=0,lastReceived:number|null=null,visibilityEpoch=0;
+    function currentView():View{return {width:Math.min(8192,canvas.clientWidth),height:Math.min(8192,canvas.clientHeight),x,y,zoom,azimuth,elevation};}
     async function sample(){
       if(!alive)return;
       if(!document.hidden&&canvas.clientWidth>=2&&canvas.clientHeight>=2){
         try{
           const begin=performance.now();
-          const next=await readAtlas({width:Math.min(8192,canvas.clientWidth),height:Math.min(8192,canvas.clientHeight),x,y,zoom,azimuth,elevation});
-          if(alive){roundTrips.add(performance.now()-begin);updates.add(next.rustUpdateMs);projections.add(next.rustProjectionMs);frame=next;error=false;}
+          const view=currentView(),key=viewKey(view),epoch=visibilityEpoch;
+          const next=await readAtlas(view);
+          if(alive&&!document.hidden&&epoch===visibilityEpoch){
+            const received=performance.now();
+            roundTrips.add(received-begin);updates.add(next.rustUpdateMs);projections.add(next.rustProjectionMs);
+            if(lastReceived!==null)snapshotIntervals.add(received-lastReceived);
+            lastReceived=received;
+            snapshots.push(next,received,key);frame=next;error=false;
+          }
         }catch{if(alive)error=true;}
       }
       if(alive)timer=setTimeout(sample,33);
     }
     function draw(now:number){
       if(!alive)return;
-      if(!document.hidden&&frame&&ctx){
-        if(lastFrame!==null)intervals.add(now-lastFrame);
+      const presentation=snapshots.at(now);
+      if(!document.hidden&&presentation&&ctx){
+        if(lastFrame!==null){const dt=now-lastFrame;intervals.add(dt);longFrames.add(dt>25?1:0);}
         lastFrame=now;
         const begin=performance.now();
         const [w,h]=rasterSize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio);
@@ -91,9 +102,11 @@
           if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
           const drawStart=performance.now();
           preparation.add(drawStart-begin);
-          paintAtlas(ctx,w,h,frame,field,motion.matches?0:(now-start)/1000,selected,grid,orbits);
+          const received=snapshots.latestReceived;
+          if(received!==null)snapshotAges.add(Math.max(0,now-received));
+          paintAtlas(ctx,w,h,presentation,field,motion.matches?0:(now-start)/1000,selected,grid,orbits);
           renders.add(performance.now()-drawStart);
-          displayed=frame;
+          displayed=presentation;
           if(diagnostics&&now-lastPublish>=250){publishMetrics();lastPublish=now;}
         }
       }
@@ -102,7 +115,7 @@
     }
     function wheel(event:WheelEvent){event.preventDefault();zoomBy(event.deltaY<0?1.12:1/1.12);}
     canvas.addEventListener('wheel',wheel,{passive:false});
-    function visibility(){cancelAnimationFrame(raf);lastFrame=null;intervals.clear();if(!document.hidden)raf=requestAnimationFrame(draw);}
+    function visibility(){cancelAnimationFrame(raf);visibilityEpoch++;snapshots.clear();displayed=null;lastReceived=null;lastFrame=null;intervals.clear();snapshotIntervals.clear();snapshotAges.clear();longFrames.clear();if(!document.hidden)raf=requestAnimationFrame(draw);}
     document.addEventListener('visibilitychange',visibility);
     void sample();if(!document.hidden)raf=requestAnimationFrame(draw);
     return()=>{alive=false;cancelAnimationFrame(raf);if(timer!==undefined)clearTimeout(timer);canvas.removeEventListener('wheel',wheel);document.removeEventListener('visibilitychange',visibility);};

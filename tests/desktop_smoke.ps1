@@ -20,6 +20,9 @@ try {
     if (!(Test-Path $report)) { throw 'Performance report missing' }
     $data = Get-Content $report -Raw | ConvertFrom-Json
     if ($data.rows.Count -ne 12) { throw 'Incomplete performance matrix' }
+    if ($data.liveRaf.count -lt 60) { throw 'Missing live RAF sample' }
+    foreach ($row in $data.rows) { if ($row.submit.count -ne 20 -or $row.uncachedSubmit.count -ne 20) { throw 'Incomplete renderer comparison' } }
+    Write-Output ("LIVE RAF " + ($data.liveRaf | ConvertTo-Json -Compress))
     Write-Output "BUILD_PROFILE dev (opt-level=0, debug assertions enabled)"
     Write-Output "RENDER_ENV $($data.userAgent)"
     foreach ($row in $data.rows) { Write-Output ("PERF " + ($row | ConvertTo-Json -Compress -Depth 5)) }

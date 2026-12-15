@@ -2,9 +2,9 @@ import { tick } from 'svelte';
 import { confirmSmoke } from './foundation';
 import { sessionActive } from './session';
 import { readAtlas, controlAtlas } from './atlas';
-import { stars, paint } from '../graphics/starfield';
+import { stars, paint, SPACE_BACKGROUND } from '../graphics/starfield';
 import { renderExperiments } from '../graphics/benchmark';
-import { bodyPixels,spriteSpec } from '../graphics/body-art';
+import { bodyPixels,spriteSpec,paintBody } from '../graphics/body-art';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -63,6 +63,8 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   element<HTMLButtonElement>('body-2').click();
   await until(() => document.getElementById('selected-body')?.textContent === 'Hano-Folyari');
   const view={width:800,height:600,x:0,y:0,zoom:1,azimuth:35,elevation:50};
+  const liveIntervals:number[]=[];
+  await new Promise<void>(resolve=>{let previous:number|null=null;function sample(now:number){if(previous!==null)liveIntervals.push(now-previous);previous=now;if(liveIntervals.length>=60)resolve();else requestAnimationFrame(sample);}requestAnimationFrame(sample);});
   await controlAtlas('pause');
   const aFrame=await readAtlas(view);
   const bFrame=await readAtlas({...view,azimuth:65,zoom:2});
@@ -86,7 +88,21 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   const day=bodyPixels('hano',planet,0,0);
   const night=bodyPixels('hano',planet,0,16);
   assert(day.some((v,i)=>v!==night[i]),'Directional planet lighting');
-  const report=await renderExperiments();
+  // A real raster must distinguish fractional placement while preserving an opaque core.
+  const motionCanvas=document.createElement('canvas');motionCanvas.width=128;motionCanvas.height=128;
+  const motionCtx=motionCanvas.getContext('2d');assert(motionCtx,'Motion canvas');
+  function centroid(x:number,dpr:number){
+    motionCtx!.clearRect(0,0,128,128);paintBody(motionCtx!,'fol',x*dpr,24*dpr,8*dpr,0,0);
+    const pixels=motionCtx!.getImageData(0,0,128,128).data;
+    let mass=0,weighted=0;
+    for(let i=3;i<pixels.length;i+=4){mass+=pixels[i];weighted+=pixels[i]*((i-3)/4%128+.5);}
+    return weighted/mass;
+  }
+  for(const dpr of [1,1.25,1.5,2]){
+    const a=centroid(24,dpr),b=centroid(24+.25/dpr,dpr),c=centroid(24+.5/dpr,dpr);
+    assert(b>a&&c>b,'Subpixel sprite centroid moves at DPR '+dpr);
+  }
+  const report=await renderExperiments(liveIntervals);
   assert(report.rows.length===12,'Complete performance matrix');
   element<HTMLButtonElement>('grid-toggle').click();
   await until(()=>element<HTMLButtonElement>('grid-toggle').getAttribute('aria-pressed')==='true');
@@ -123,7 +139,8 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   const b = ctx.getImageData(0, 0, 64, 64).data;
   assert(a.every((v, i) => v === b[i]), 'Fixed-time pixel snapshot reproducibility');
   let occupied = 0;
-  for (let i = 0; i < a.length; i += 4) if (a[i] !== 8 || a[i+1] !== 13 || a[i+2] !== 21) occupied++;
+  const [red,green,blue]=[1,3,5].map(i=>parseInt(SPACE_BACKGROUND.slice(i,i+2),16));
+  for (let i = 0; i < a.length; i += 4) if (a[i] !== red || a[i+1] !== green || a[i+2] !== blue) occupied++;
   assert(occupied >= 10 && occupied <= 16, 'Fine pixel raster footprint');
   assert(ctx.imageSmoothingEnabled === false, 'Pixel smoothing disabled');
   let rejected = false;
