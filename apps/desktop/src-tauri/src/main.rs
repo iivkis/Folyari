@@ -80,8 +80,14 @@ fn validate_smoke(enabled: bool, version: &str) -> Result<(), &'static str> {
 }
 
 #[tauri::command]
-fn confirm_smoke(app: AppHandle, state: State<'_, Runtime>, version: String) -> Result<(), &'static str> {
+fn confirm_smoke(app: AppHandle, state: State<'_, Runtime>, version: String, report: Option<String>) -> Result<(), &'static str> {
     validate_smoke(state.smoke_test, &version)?;
+    if let Some(report) = report {
+        if report.len() > 32768 { return Err("Smoke report too large"); }
+        if let Some(path) = std::env::var_os("FOLYARI_SMOKE_REPORT") {
+            std::fs::write(path, report).map_err(|_| "Cannot save smoke report")?;
+        }
+    }
     // A distinct exit code distinguishes a verified receipt from a normal close.
     app.exit(42);
     Ok(())

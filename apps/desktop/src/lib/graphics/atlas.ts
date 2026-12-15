@@ -9,6 +9,7 @@ export function pick(bodies:readonly Body[],x:number,y:number):number|undefined{
   }
 }
 export function clip(a:Point,b:Point,w:number,h:number):[Point,Point]|undefined{
+  if(![...a,...b,w,h].every(Number.isFinite)||w<1||h<1)return;
   let lo=0,hi=1;const dx=b[0]-a[0],dy=b[1]-a[1];
   for(const [p,q] of [[-dx,a[0]],[dx,w-1-a[0]],[-dy,a[1]],[dy,h-1-a[1]]]){
     if(p===0){if(q<0)return;}

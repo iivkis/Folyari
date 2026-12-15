@@ -17,6 +17,6 @@ export async function readFoundation(): Promise<FoundationStatus> {
 }
 
 // Native code rejects this command outside an explicitly requested smoke run.
-export async function confirmSmoke(version: string): Promise<void> {
-  await invoke('confirm_smoke', { version });
+export async function confirmSmoke(version: string, report?: string): Promise<void> {
+  await invoke('confirm_smoke', { version, report: report ?? null });
 }

@@ -3,6 +3,7 @@ import { confirmSmoke } from './foundation';
 import { sessionActive } from './session';
 import { readAtlas, controlAtlas } from './atlas';
 import { stars, paint } from '$lib/graphics/starfield';
+import { renderExperiments } from '$lib/graphics/benchmark';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -61,6 +62,13 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(aFrame.bodies.some(a=>bFrame.bodies.some(b=>a.id===b.id&&a.screen[0]!==b.screen[0])),'Camera changes projection');
   let invalid=false;try{await readAtlas({...view,width:0});}catch{invalid=true;}
   assert(invalid,'Invalid viewport rejected');
+  window.dispatchEvent(new KeyboardEvent('keydown',{key:'F3',bubbles:true}));
+  await until(()=>!!document.getElementById('engine-diagnostics'));
+  assert(document.getElementById('engine-diagnostics')?.textContent?.includes('Canvas submit'),'Diagnostic metrics visible');
+  window.dispatchEvent(new KeyboardEvent('keydown',{key:'F3',bubbles:true}));
+  await until(()=>!document.getElementById('engine-diagnostics'));
+  const report=await renderExperiments();
+  assert(report.rows.length===12,'Complete performance matrix');
   element<HTMLButtonElement>('grid-toggle').click();
   await until(()=>element<HTMLButtonElement>('grid-toggle').getAttribute('aria-pressed')==='true');
   element<HTMLButtonElement>('end-session').click();
@@ -97,5 +105,5 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   let rejected = false;
   try { await confirmSmoke('invalid'); } catch { rejected = true; }
   assert(rejected, 'Invalid native receipt must be rejected');
-  await confirmSmoke(version);
+  await confirmSmoke(version,JSON.stringify(report));
 }

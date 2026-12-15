@@ -5,9 +5,18 @@
   import { paintAtlas,pick } from './atlas';
   import Button from '$lib/ui/Button.svelte';
   import Status from '$lib/ui/Status.svelte';
+  import Diagnostics from '$lib/ui/Diagnostics.svelte';
+  import { Samples } from './metrics';
   let { leave,busy }:{leave:()=>void|Promise<void>;busy:boolean}=$props();
   let canvas:HTMLCanvasElement;
-  let frame=$state<Frame|null>(null);
+  let frame=$state.raw<Frame|null>(null);
+  let displayed:Frame|null=null;
+  let diagnostics=$state(false);
+  const intervals=new Samples(),preparation=new Samples(),renders=new Samples(),roundTrips=new Samples(),updates=new Samples(),projections=new Samples();
+  let stats=$state({interval:intervals.stats(),prepare:preparation.stats(),render:renders.stats(),ipc:roundTrips.stats(),update:updates.stats(),projection:projections.stats(),width:0,height:0,bufferWidth:0,bufferHeight:0,dpr:1});
+  function publishMetrics(){
+    stats={interval:intervals.stats(),prepare:preparation.stats(),render:renders.stats(),ipc:roundTrips.stats(),update:updates.stats(),projection:projections.stats(),width:canvas.clientWidth,height:canvas.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height,dpr:devicePixelRatio};
+  }
   let selected=$state(0),grid=$state(false),orbits=$state(true);
   let zoom=$state(1),azimuth=$state(35),elevation=$state(50);
   let x=0,y=0;
@@ -26,6 +35,7 @@
     try{await controlAtlas(action);}catch{error=true;}finally{controlling=false;}
   }
   function keyboard(event:KeyboardEvent){
+    if(event.key==='F3'&&!event.repeat){event.preventDefault();diagnostics=!diagnostics;return;}
     if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.target instanceof HTMLInputElement||event.target instanceof HTMLButtonElement)return;
     const key=event.key.toLowerCase();
     if(['w','arrowup'].includes(key))pan(0,1);
@@ -45,8 +55,9 @@
     event.preventDefault();
   }
   function select(event:PointerEvent){
-    if(!frame)return;const rect=canvas.getBoundingClientRect();
-    const id=pick(frame.bodies,(event.clientX-rect.left)*frame.width/rect.width,(event.clientY-rect.top)*frame.height/rect.height);
+    if(!displayed||event.button!==0)return;const rect=canvas.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    const id=pick(displayed.bodies,(event.clientX-rect.left)*displayed.width/rect.width,(event.clientY-rect.top)*displayed.height/rect.height);
     if(id!==undefined)selected=id;
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   }
@@ -56,12 +67,14 @@
     const field=stars(900),motion=matchMedia('(prefers-reduced-motion: reduce)');
     let alive=true,raf=0,timer:ReturnType<typeof setTimeout>|undefined;
     const start=performance.now();
+    let lastFrame:number|null=null,lastPublish=0;
     async function sample(){
       if(!alive)return;
       if(!document.hidden&&canvas.clientWidth>=2&&canvas.clientHeight>=2){
         try{
+          const begin=performance.now();
           const next=await readAtlas({width:Math.min(8192,canvas.clientWidth),height:Math.min(8192,canvas.clientHeight),x,y,zoom,azimuth,elevation});
-          if(alive){frame=next;error=false;}
+          if(alive){roundTrips.add(performance.now()-begin);updates.add(next.rustUpdateMs);projections.add(next.rustProjectionMs);frame=next;error=false;}
         }catch{if(alive)error=true;}
       }
       if(alive)timer=setTimeout(sample,33);
@@ -69,18 +82,29 @@
     function draw(now:number){
       if(!alive)return;
       if(!document.hidden&&frame&&ctx){
+        if(lastFrame!==null)intervals.add(now-lastFrame);
+        lastFrame=now;
+        const begin=performance.now();
         const [w,h]=rasterSize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio);
         if(w&&h){
           if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+          const drawStart=performance.now();
+          preparation.add(drawStart-begin);
           paintAtlas(ctx,w,h,frame,field,motion.matches?0:(now-start)/1000,selected,grid,orbits);
+          renders.add(performance.now()-drawStart);
+          displayed=frame;
+          if(diagnostics&&now-lastPublish>=250){publishMetrics();lastPublish=now;}
         }
       }
-      raf=requestAnimationFrame(draw);
+      else {lastFrame=null;}
+      if(!document.hidden)raf=requestAnimationFrame(draw);
     }
     function wheel(event:WheelEvent){event.preventDefault();zoomBy(event.deltaY<0?1.12:1/1.12);}
     canvas.addEventListener('wheel',wheel,{passive:false});
-    void sample();raf=requestAnimationFrame(draw);
-    return()=>{alive=false;cancelAnimationFrame(raf);if(timer!==undefined)clearTimeout(timer);canvas.removeEventListener('wheel',wheel);};
+    function visibility(){cancelAnimationFrame(raf);lastFrame=null;intervals.clear();if(!document.hidden)raf=requestAnimationFrame(draw);}
+    document.addEventListener('visibilitychange',visibility);
+    void sample();if(!document.hidden)raf=requestAnimationFrame(draw);
+    return()=>{alive=false;cancelAnimationFrame(raf);if(timer!==undefined)clearTimeout(timer);canvas.removeEventListener('wheel',wheel);document.removeEventListener('visibilitychange',visibility);};
   });
 </script>
 <svelte:window onkeydown={keyboard}/>
@@ -95,6 +119,7 @@
       <canvas id="atlas-canvas" bind:this={canvas} onpointerdown={select} aria-label="Projected stellar system"></canvas>
       <div class="map-tag">ORTHOGRAPHIC / XYZ · {azimuth}° / {elevation}°</div>
       {#if !frame}<div class="loading" role="status">{error?'Atlas unavailable':'Acquiring spatial data…'}</div>{/if}
+      {#if diagnostics}<Diagnostics scene="Stellar Atlas" {...stats} objects={frame?.bodies.length??null} {zoom} close={()=>diagnostics=false}/>{/if}
       <div class="tools">
         <Button variant="secondary" onclick={()=>zoomBy(.8)} aria-label="Zoom out">−</Button>
         <Button variant="secondary" onclick={()=>zoomBy(1.25)} aria-label="Zoom in">+</Button>
@@ -123,7 +148,7 @@
       <div id="sim-seconds" class="telemetry">{frame?.seconds.toFixed(2)??'—'} s</div>
       <div class="pair"><Button variant="secondary" onclick={()=>control('slower')} disabled={controlling}>Slower</Button><Button variant="secondary" onclick={()=>control('faster')} disabled={controlling}>Faster</Button></div>
       <Button id="pause-toggle" variant="secondary" onclick={()=>control('pause')} disabled={controlling||!frame}>{frame?.paused?'Resume':'Pause'}</Button>
-      <p class="muted">WASD / arrows · +/- / wheel · Q/E · G/O · Space · [ ] · Esc</p>
+      <p class="muted">WASD / arrows · +/- / wheel · Q/E · G/O · Space · [ ] · F3 · Esc</p>
       <p class="muted">LOCAL MODEL · NOT CANON</p>
     </aside>
   </div>
