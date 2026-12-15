@@ -24,17 +24,20 @@
   }
   let selected=$state(0),grid=$state(false),orbits=$state(true);
   let zoom=$state(1),azimuth=$state(35),elevation=$state(50);
+  let modelLab=$state(false),labZoom=$state(1),labAzimuth=$state(35),labElevation=$state(50),labDetail=$state('—'),labTriangles=$state(0);
   let x=0,y=0;
   let error=$state(false),controlling=$state(false);
   let body=$derived(frame?.bodies.find(b=>b.id===selected));
   function clamp(v:number,min:number,max:number){return Math.max(min,Math.min(max,v));}
-  function zoomBy(factor:number){zoom=clamp(zoom*factor,.125,64);}
+  function zoomBy(factor:number){if(modelLab)labZoom=clamp(labZoom*factor,.125,4);else zoom=clamp(zoom*factor,.125,64);}
   function pan(dx:number,dy:number){
     const a=azimuth*Math.PI/180;
     x=clamp(x+(dx*Math.cos(a)-dy*Math.sin(a))*.8/zoom,-1000,1000);
     y=clamp(y+(dx*Math.sin(a)+dy*Math.cos(a))*.8/zoom,-1000,1000);
   }
-  function rotate(delta:number){azimuth=(azimuth+delta+360)%360;}
+  function rotate(delta:number){if(modelLab)labAzimuth=(labAzimuth+delta+360)%360;else azimuth=(azimuth+delta+360)%360;}
+  function resetView(){if(modelLab){labZoom=1;labAzimuth=35;labElevation=50;}else{x=0;y=0;zoom=1;azimuth=35;elevation=50;}}
+  function toggleLab(){modelLab=!modelLab;displayed=null;labels=[];canvas.dataset.renderer='pending';}
   async function control(action:Control){
     if(controlling)return;controlling=true;
     try{await controlAtlas(action);}catch{error=true;}finally{controlling=false;}
@@ -43,6 +46,7 @@
     if(event.key==='F3'&&!event.repeat){event.preventDefault();diagnostics=!diagnostics;return;}
     if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.target instanceof HTMLInputElement||event.target instanceof HTMLButtonElement)return;
     const key=event.key.toLowerCase();
+    if(modelLab&&!['+','=','-','q','e'].includes(key))return;
     if(['w','arrowup'].includes(key))pan(0,1);
     else if(['s','arrowdown'].includes(key))pan(0,-1);
     else if(['a','arrowleft'].includes(key))pan(-1,0);
@@ -60,7 +64,7 @@
     event.preventDefault();
   }
   function select(event:PointerEvent){
-    if(!displayed||event.button!==0)return;const rect=canvas.getBoundingClientRect();
+    if(modelLab||!displayed||event.button!==0)return;const rect=canvas.getBoundingClientRect();
     if(!rect.width||!rect.height)return;
     const id=pick(displayed.bodies,(event.clientX-rect.left)*displayed.width/rect.width,(event.clientY-rect.top)*displayed.height/rect.height);
     if(id!==undefined)selected=id;
@@ -96,7 +100,7 @@
       const begin=performance.now();
       const presentation=snapshots.at(now);
       const renderer=surface.renderer;
-      if(!document.hidden&&presentation&&renderer){
+      if(!document.hidden&&(presentation||modelLab)&&renderer){
         if(lastFrame!==null){const dt=now-lastFrame;intervals.add(dt);longFrames.add(dt>25?1:0);}
         lastFrame=now;
         const [w,h]=rasterSize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio);
@@ -106,10 +110,10 @@
           preparation.add(drawStart-begin);
           const received=snapshots.latestReceived;
           if(received!==null)snapshotAges.add(Math.max(0,now-received));
-          renderer.atlas(presentation,field,motion.matches?0:(now-start)/1000,selected,grid,orbits);
-          labels=atlasLabels(presentation);labelViewport={width:presentation.width,height:presentation.height};
+          if(modelLab){const result=renderer.industrial(labZoom,labAzimuth,labElevation);labDetail=result.detail;labTriangles=result.triangles;displayed=null;}
+          else if(presentation){renderer.atlas(presentation,field,motion.matches?0:(now-start)/1000,selected,grid,orbits);labels=atlasLabels(presentation);labelViewport={width:presentation.width,height:presentation.height};displayed=presentation;}
           renders.add(performance.now()-drawStart);
-          displayed=presentation;canvas.dataset.renderer='webgl2';adapter=renderer.adapter;
+          canvas.dataset.renderer='webgl2';adapter=renderer.adapter;
           if(diagnostics&&now-lastPublish>=250){publishMetrics();drawCalls=renderer.drawCalls;triangles=renderer.triangles;textureCount=renderer.textureCount;lastPublish=now;}
         }
       }
@@ -134,32 +138,42 @@
   <div class="workspace">
     <section class="viewport" aria-label="Spatial viewport">
       <div class="viewport-bar">
-        <span class="section-label">SYSTEM VIEW</span>
-        <span class="map-tag">XYZ · {azimuth}° / {elevation}°</span>
-        <span class="zoom-readout">{zoom.toFixed(2)}×</span>
+        <span class="section-label">{modelLab?'MODEL LAB':'SYSTEM VIEW'}</span>
+        <span class="map-tag">XYZ · {modelLab?labAzimuth:azimuth}° / {modelLab?labElevation:elevation}°</span>
+        <span class="zoom-readout">{(modelLab?labZoom:zoom).toFixed(2)}×</span>
       </div>
       <div class="map">
-        <canvas id="atlas-canvas" bind:this={canvas} onpointerdown={select} aria-label="Projected stellar system"></canvas>
+        <canvas id="atlas-canvas" bind:this={canvas} onpointerdown={select} aria-label={modelLab?"Industrial model preview":"Projected stellar system"}></canvas>
         {#if graphicsError}<div class="loading" role="status">{graphicsError}</div>
+        {:else if modelLab}<span class="lab-note" id="model-lab-status">3D PIXEL ART / {labDetail} LOD</span>
         {:else if !frame}<div class="loading" role="status">{error?'Atlas unavailable':'Acquiring spatial data…'}</div>
         {:else}
           {#each labels as label (label.id)}
             <span class="map-label" style:left={label.left/labelViewport.width*100+'%'} style:top={label.top/labelViewport.height*100+'%'} style:width={label.width+'px'}>{label.name}</span>
           {/each}
         {/if}
-        {#if diagnostics}<Diagnostics scene="Stellar Atlas" {adapter} {drawCalls} {triangles} {textureCount} {...stats} objects={frame?.bodies.length??null} {zoom} close={()=>diagnostics=false}/>{/if}
+        {#if diagnostics}<Diagnostics scene={modelLab?"Model Lab":"Stellar Atlas"} {adapter} {drawCalls} {triangles} {textureCount} {...stats} objects={modelLab?null:frame?.bodies.length??null} zoom={modelLab?labZoom:zoom} close={()=>diagnostics=false}/>{/if}
       </div>
       <div class="tools">
         <Button variant="secondary" onclick={()=>zoomBy(.8)} aria-label="Zoom out">−</Button>
         <Button variant="secondary" onclick={()=>zoomBy(1.25)} aria-label="Zoom in">+</Button>
         <Button variant="secondary" onclick={()=>rotate(-15)} aria-label="Rotate left">↶</Button>
         <Button variant="secondary" onclick={()=>rotate(15)} aria-label="Rotate right">↷</Button>
-        <Button variant="secondary" onclick={()=>{x=0;y=0;zoom=1;azimuth=35;elevation=50;}}>Reset view</Button>
+        <Button variant="secondary" onclick={resetView}>Reset view</Button>
+        <Button id="model-lab-toggle" variant="secondary" aria-pressed={modelLab} onclick={toggleLab}>{modelLab?"Atlas":"Model Lab"}</Button>
         <span class="toolbar-spacer"></span>
         <Button variant="secondary" aria-pressed={diagnostics} onclick={()=>diagnostics=!diagnostics}>F3</Button>
       </div>
     </section>
     <aside id="atlas-inspector" aria-label="Atlas object and simulation controls">
+      {#if modelLab}
+      <section class="block" aria-labelledby="lab-heading">
+        <h2 class="section-label" id="lab-heading">INDUSTRIAL MODULE / STUDY 01</h2>
+        <DataTable label="Model experiment" rows={[{key:"Geometry",value:"Procedural mesh"},{key:"Material",value:"Pixel steel / emission"},{key:"Texture",value:"128 × 128"},{key:"Camera",value:"Orthographic"},{key:"LOD",value:labDetail},{key:"Triangles",value:labTriangles.toString()}]}/>
+        <div class="range-row"><label for="lab-inclination">Elevation</label><span>{labElevation}°</span><input id="lab-inclination" type="range" min="15" max="80" step="1" bind:value={labElevation}/></div>
+        <p class="model-note">VISUAL STUDY · NOT CANON · ZOOM TO CHANGE LOD</p>
+      </section>
+      {:else}
       <section class="block" aria-labelledby="objects-heading">
         <h2 class="section-label" id="objects-heading">SYSTEM OBJECTS</h2>
         <div class="objects">
@@ -200,6 +214,7 @@
         <DataTable label="Keyboard shortcuts" rows={[{key:'Pan',value:'WASD / arrows'},{key:'Zoom',value:'+ / − / wheel'},{key:'Rotate',value:'Q / E'},{key:'Layers',value:'G / O'},{key:'Time',value:'Space / [ ]'},{key:'Diagnostics',value:'F3'},{key:'Return',value:'Esc'}]}/>
       </section>
       <p class="model-note">LOCAL MODEL · NOT CANON</p>
+      {/if}
     </aside>
   </div>
 </section>
@@ -217,6 +232,7 @@
   .map{min-width:0;min-height:0;position:relative;overflow:hidden;background:var(--surface-canvas);}
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;}
   .map-label{position:absolute;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#030615;color:#edf3fa;font:13px/16px sans-serif;padding:0 4px;}
+  .lab-note{position:absolute;top:10px;left:10px;padding:5px 8px;pointer-events:none;background:var(--surface-panel);color:var(--accent-light);border:1px solid var(--border-subtle);font:11px var(--font-data);}
   .loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text-secondary);}
   .tools{display:flex;flex-wrap:wrap;min-width:0;background:var(--surface-header);border-top:1px solid var(--border-strong);}
   .toolbar-spacer{flex:1;}

@@ -117,6 +117,22 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(uncached.every((v,i)=>v===cached[i]),'Cached geometry is pixel-equivalent');
   rasterRenderer.dispose();
   await until(()=>element<HTMLCanvasElement>('atlas-canvas').dataset.renderer==='webgl2');
+  // The actual user-visible Model Lab shares the renderer, not the world simulation.
+  element<HTMLButtonElement>('model-lab-toggle').click();
+  await until(()=>!!document.getElementById('model-lab-status')&&element<HTMLCanvasElement>('atlas-canvas').dataset.renderer==='webgl2');
+  element<HTMLButtonElement>('model-lab-toggle').click();
+  await until(()=>!!document.getElementById('body-2')&&element<HTMLCanvasElement>('atlas-canvas').dataset.renderer==='webgl2');
+  const labCanvas=document.createElement('canvas');labCanvas.width=320;labCanvas.height=240;
+  const lab=new GpuRenderer(labCanvas);
+  try{
+    const low=lab.industrial(.125,35,50),small=lab.readPixels();
+    const high=lab.industrial(2,35,50),large=lab.readPixels();
+    assert(low.detail==='LOW'&&high.detail==='HIGH'&&high.triangles>low.triangles,'Industrial LOD triangle reduction');
+    assert(small.some((v,i)=>v!==large[i]),'Industrial model zoom changes visible raster');
+    lab.industrial(2,80,30);const turned=lab.readPixels();
+    assert(large.some((v,i)=>v!==turned[i]),'Inclined model camera changes visible raster');
+    assert(lab.drawCalls>0&&lab.triangles===high.triangles,'Model rendered with Three.js');
+  }finally{lab.dispose();}
   const report=await renderExperiments(liveIntervals);
   assert(report.rows.length===12,'Complete performance matrix');
   element<HTMLButtonElement>('grid-toggle').click();

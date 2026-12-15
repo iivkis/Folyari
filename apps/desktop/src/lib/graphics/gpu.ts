@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { IndustrialLab,DETAIL_NAMES } from './model-lab.ts';
 import type { Frame,Point } from '../ipc/atlas';
 import { SPACE_BACKGROUND,type Star } from './starfield.ts';
 import { bodyPixels,spriteSpec,textureSamples,lightSector,type Appearance } from './body-art.ts';
@@ -92,6 +93,7 @@ export class GpuRenderer {
   private field:Star[]|null=null;
   private geometry:Geometry|null=null;
   private sprites=new Map<Appearance,BodyModel>();
+  private lab:IndustrialLab|null=null;
   private width=0;
   private height=0;
   constructor(readonly canvas:HTMLCanvasElement){
@@ -218,6 +220,14 @@ export class GpuRenderer {
     }
     this.render();
   }
+  /** Visual-only isolated scene, same WebGLRenderer and resource lifecycle. */
+  industrial(zoom:number,azimuth:number,elevation:number){
+    this.resize();
+    this.lab??=new IndustrialLab();
+    this.lab.configure(this.width,this.height,zoom,azimuth,elevation);
+    this.renderer.render(this.lab.scene,this.lab.camera);
+    return {detail:DETAIL_NAMES[this.lab.detail],triangles:this.lab.counts[this.lab.detail]};
+  }
   /** CI-only model format probe, conventional 3D camera, same renderer. */
   renderModelProbe(model:THREE.Object3D){
     this.resize();const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,10);
@@ -228,6 +238,7 @@ export class GpuRenderer {
     if(gl.getError()!==gl.NO_ERROR)throw new Error('WebGL readback failed');return pixels;
   }
   dispose(){
+    this.lab?.dispose();this.lab=null;
     for(const e of this.sprites.values()){for(const tex of e.textures.values())tex.dispose();e.core.material.dispose();e.halo.material.dispose();}
     this.sprites.clear();this.sphere.dispose();this.plane.dispose();
     for(const object of [this.star,this.grid,this.orbits,this.selection]){object.geometry.dispose();object.material.dispose();}

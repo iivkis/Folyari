@@ -16,6 +16,10 @@ The current development milestone is Diagnostics and Hardening v0.1.4, under aut
 
 Development only on `dev`. The service branch `build/dev` is a fast-forward snapshot of a selected dev commit, not a second development branch. Windows x64 preview requires WebView2 Runtime. It is an unsigned development artifact, not an official release. No terminal, Node or Rust is needed to run it. The lightweight Desktop CI runs on dev pushes and PRs. Windows tests, Clippy, unoptimized debug compilation, native IPC smoke and packaging run separately on pushes to build/dev. The Windows workflow requires successful dev CI for the exact source SHA. The GUI uses static local assets; no server or blockchain. Future milestone v0.2.0 retains high-density 2D pixel art on WebGL 2 with a modern UI Kit.
 
+### Model Lab (visual experiment)
+
+The Atlas toolbar opens an isolated, noncanonical industrial module study using the same Three.js renderer. It has a procedural modular platform, service housing, tanks, radiator and detail parts, a deterministic 128×128 steel-panel texture, warm/cool directional lights and an inclined orthographic camera. Zoom and rotate independently of the Atlas camera; the world model is not modified. Three mesh levels use projected physical-pixel diameter with hysteresis (80/64 and 220/180 px). The current thresholds, proportions, geometry budgets and materials are experimental. The lab is not a building system, a real resource model or a general GLB asset pipeline. CI tests geometry budgets, camera, textures, LOD, native raster output and a WebDriver screenshot.
+
 ### Development preview workflow
 
 - Develop and commit exclusively on `dev`; wait for its base CI to pass for the selected SHA.

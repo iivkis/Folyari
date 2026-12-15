@@ -191,6 +191,11 @@ def run(session):
         g = view_geometry(session)
         check_raster(g)
         session.screenshot("02-atlas")
+        session.click("#model-lab-toggle")
+        wait(lambda: session.element("#model-lab-status") and session.js("return document.querySelector(\'#atlas-canvas\').dataset.renderer === \'webgl2\'"), "industrial model lab")
+        session.screenshot("05-model-lab")
+        session.click("#model-lab-toggle")
+        wait(lambda: session.element("#body-2") and session.js("return document.querySelector(\'#atlas-canvas\').dataset.renderer === \'webgl2\'"), "return to atlas")
 
         # A true pointer click on a projected planet, calculated independently from
         # displayed world coordinates and the documented default camera.
