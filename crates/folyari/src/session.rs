@@ -1,7 +1,10 @@
 //! Synthetic, process-local login. Not real authentication.
+use crate::atlas::Atlas;
+
 #[derive(Default)]
 pub struct DemoSession {
     active: bool,
+    atlas: Atlas,
 }
 
 impl DemoSession {
@@ -9,12 +12,15 @@ impl DemoSession {
         // No storage of submitted strings, no logging, no external service.
         self.active = operator_id.len() <= 64 && access_key.len() <= 64
             && operator_id == "operator" && access_key == "demo";
+        self.atlas = Atlas::default();
         self.active
     }
 
     pub fn active(&self) -> bool { self.active }
 
-    pub fn end(&mut self) { self.active = false; }
+    pub fn atlas_mut(&mut self) -> Option<&mut Atlas> { self.active.then_some(&mut self.atlas) }
+
+    pub fn end(&mut self) { self.active = false; self.atlas = Atlas::default(); }
 }
 
 #[cfg(test)]

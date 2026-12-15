@@ -1,7 +1,7 @@
 //! Noncanonical kinematic fixture for the offline technical Atlas.
 //! All radii, periods, sizes and initial phases are illustrative.
 
-use engine::{animation::phase, geometry::Point};
+use engine::{animation::phase, geometry::Vec3};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
@@ -23,9 +23,9 @@ pub const BODIES: [Body; 3] = [
 ];
 
 impl Body {
-    pub fn position(self, seconds: f64) -> Point {
+    pub fn position(self, seconds: f64) -> Vec3 {
         let angle = (phase(seconds, self.period) + self.initial_phase) * std::f64::consts::TAU;
-        Point::new(self.orbit * angle.cos(), self.orbit * angle.sin())
+        Vec3::new(self.orbit * angle.cos(), self.orbit * angle.sin(), 0.0)
     }
 }
 
@@ -41,6 +41,7 @@ mod tests {
             for body in BODIES {
                 let p = body.position(t);
                 assert!((p.x.hypot(p.y) - body.orbit).abs() < 1e-10);
+                assert_eq!(p.z, 0.0);
             }
             let a = BODIES[0].position(t);
             let b = BODIES[1].position(t);

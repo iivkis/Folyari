@@ -13,7 +13,7 @@ impl Rect {
     }
 }
 
-/// A position in Cartesian world coordinates; positive Y points upward.
+/// A two-dimensional coordinate (screen or plane, as specified by its caller).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     pub x: f64,
@@ -119,4 +119,31 @@ mod tests {
         assert!(!view.contains(Point::new(f64::NAN, 0.0)));
         assert!(!view.intersects_circle(Point::new(5.0, 5.0), 0.1));
     }
+}
+
+
+/// Right-handed Cartesian world vector; the Atlas uses XY as the orbital plane and Z up.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Vec3 {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+impl Vec3 {
+    pub const fn new(x: f64, y: f64, z: f64) -> Self { Self { x, y, z } }
+    pub fn finite(self) -> bool { [self.x,self.y,self.z].iter().all(|v| v.is_finite()) }
+    pub fn dot(self, other: Self) -> f64 { self.x*other.x+self.y*other.y+self.z*other.z }
+}
+impl std::ops::Add for Vec3 {
+    type Output = Self;
+    fn add(self, b: Self) -> Self { Self::new(self.x+b.x,self.y+b.y,self.z+b.z) }
+}
+impl std::ops::Sub for Vec3 {
+    type Output = Self;
+    fn sub(self, b: Self) -> Self { Self::new(self.x-b.x,self.y-b.y,self.z-b.z) }
+}
+impl std::ops::Mul<f64> for Vec3 {
+    type Output = Self;
+    fn mul(self, k: f64) -> Self { Self::new(self.x*k,self.y*k,self.z*k) }
 }
