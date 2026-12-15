@@ -18,6 +18,7 @@ if result.returncode:
         "@sveltejs/adapter-static": "4.0.1",
         "@sveltejs/vite-plugin-svelte": "^7.0.0",
         "vite": "^8.0.0",
+        "typescript": "6.0.3",
     })
     for name in ("@sveltejs/kit@3.5.3", "@sveltejs/adapter-static@4.0.1", "@sveltejs/vite-plugin-svelte@7", "vite@8"):
         subprocess.run(["npm", "view", name, "peerDependencies", "engines", "--json"], check=True)
