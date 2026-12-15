@@ -4,6 +4,7 @@ import fcntl
 import os
 import pty
 import select
+import signal
 import struct
 import subprocess
 import termios
@@ -17,7 +18,7 @@ PROBE = ROOT / "target/debug/examples/lifecycle_probe"
 
 
 class TerminalLifecycle(unittest.TestCase):
-    def exercise(self, command, *, escape=False, fail_output=False):
+    def exercise(self, command, *, actions=(), fail_output=False):
         master, slave = pty.openpty()
         process = None
         full = None
@@ -35,30 +36,46 @@ class TerminalLifecycle(unittest.TestCase):
                 cwd=ROOT,
             )
             output = bytearray()
-            sent = False
+            step = 0
+            search_from = 0
             deadline = time.monotonic() + 10
+
+            def read_available(timeout):
+                if not select.select([master], [], [], timeout)[0]:
+                    return False
+                try:
+                    data = os.read(master, 65536)
+                except OSError as error:
+                    if error.errno != errno.EIO:
+                        raise
+                    return False
+                output.extend(data)
+                return bool(data)
+
             while time.monotonic() < deadline:
-                if select.select([master], [], [], 0.05)[0]:
-                    try:
-                        output.extend(os.read(master, 65536))
-                    except OSError as error:
-                        if error.errno != errno.EIO:
-                            raise
-                if escape and not sent and b"FOLYARI" in output:
-                    during = termios.tcgetattr(slave)
-                    self.assertFalse(during[3] & termios.ICANON)
-                    os.write(master, b"\x1b")
-                    sent = True
+                read_available(0.05)
+                if step < len(actions):
+                    needle, action = actions[step]
+                    if needle in output[search_from:]:
+                        during = termios.tcgetattr(slave)
+                        self.assertFalse(during[3] & termios.ICANON)
+                        if isinstance(action, tuple):
+                            width, height = action
+                            fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
+                            os.kill(process.pid, signal.SIGWINCH)
+                        else:
+                            os.write(master, action)
+                        step += 1
+                        search_from = len(output)
                 if process.poll() is not None:
-                    while select.select([master], [], [], 0)[0]:
-                        output.extend(os.read(master, 65536))
+                    while read_available(0):
+                        pass
                     break
             self.assertIsNotNone(process.poll(), "application did not terminate")
+            self.assertEqual(step, len(actions), f"input scenario stopped at step {step}")
             self.assertEqual(termios.tcgetattr(slave), before, "terminal modes not restored")
-            if escape:
-                self.assertTrue(sent, "demo screen was not rendered")
             if not fail_output:
-                for sequence in (b"\x1b[?1049h", b"\x1b[?25l", b"\x1b[?25h", b"\x1b[?1049l"):
+                for sequence in (b"\x1b[?1049h", b"\x1b[?25l", b"\x1b[?1006h", b"\x1b[?1006l", b"\x1b[?25h", b"\x1b[?1049l"):
                     self.assertIn(sequence, output)
             return process.returncode, bytes(output)
         finally:
@@ -71,9 +88,21 @@ class TerminalLifecycle(unittest.TestCase):
             os.close(slave)
 
     def test_demo_exit(self):
-        code, output = self.exercise([APP], escape=True)
+        code, output = self.exercise([APP], actions=((b"HOME", b"\x1b"),))
         self.assertEqual(code, 0)
         self.assertIn(b"FOLYARI", output)
+
+    def test_keyboard_mouse_resize_and_scene_switches(self):
+        code, output = self.exercise([APP], actions=(
+            (b"HOME", b"\r"),
+            (b"DETAILS", b"\x1b"),
+            (b"HOME", b"\x1b[<0;2;2M"),
+            (b"DETAILS", (42, 12)),
+            (b"RESIZE 42x12", b"\x1b"),
+            (b"HOME", b"\x1b"),
+        ))
+        self.assertEqual(code, 0)
+        self.assertIn(b"RESIZE 42x12", output)
 
     def test_update_error(self):
         code, output = self.exercise([PROBE, "error"])

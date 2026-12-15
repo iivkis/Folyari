@@ -3,6 +3,7 @@ use std::io::{self, stdout};
 use crossterm::{
     cursor::{Hide, Show},
     execute,
+    event::{DisableMouseCapture, EnableMouseCapture},
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 
@@ -11,6 +12,7 @@ pub(crate) struct Session {
     raw: bool,
     alternate: bool,
     cursor_hidden: bool,
+    mouse: bool,
 }
 
 impl Session {
@@ -19,6 +21,7 @@ impl Session {
             raw: false,
             alternate: false,
             cursor_hidden: false,
+            mouse: false,
         };
 
         enable_raw_mode()?;
@@ -28,16 +31,24 @@ impl Session {
         execute!(stdout(), EnterAlternateScreen)?;
         session.cursor_hidden = true;
         execute!(stdout(), Hide)?;
+        session.mouse = true;
+        execute!(stdout(), EnableMouseCapture)?;
         Ok(session)
     }
 
     /// Attempt every cleanup operation even if an earlier operation fails.
     pub(crate) fn restore(&mut self) -> io::Result<()> {
         let mut first_error = None;
+        if self.mouse {
+            match execute!(stdout(), DisableMouseCapture) {
+                Ok(()) => self.mouse = false,
+                Err(error) => first_error = Some(error),
+            }
+        }
         if self.cursor_hidden {
             match execute!(stdout(), Show) {
                 Ok(()) => self.cursor_hidden = false,
-                Err(error) => first_error = Some(error),
+                Err(error) => { first_error.get_or_insert(error); }
             }
         }
         if self.alternate {
