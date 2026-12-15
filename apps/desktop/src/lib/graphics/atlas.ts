@@ -1,5 +1,5 @@
 import type { Body,Frame,Point } from '../ipc/atlas';
-import { paint,type Star } from './starfield.ts';
+import { paint,SPACE_BACKGROUND,type Star } from './starfield.ts';
 import { paintBody,lightSector,type Appearance } from './body-art.ts';
 
 /** In the orthographic view, ray/sphere intersection maps to a disc hit.
@@ -32,7 +32,7 @@ function selectionColor(ctx:CanvasRenderingContext2D):string {
   const cached=selectionColors.get(ctx);
   if(cached)return cached;
   const doc=ctx.canvas.ownerDocument;
-  const color=doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue('--accent-light').trim() || '#ffc85a';
+  const color=doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue('--accent-light').trim() || '#ffe1a6';
   selectionColors.set(ctx,color);
   return color;
 }
@@ -40,8 +40,8 @@ export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:
   paint(ctx,w,h,field,seconds);
   const sx=w/frame.width,sy=h/frame.height,scale=Math.min(sx,sy);
   const point=([x,y]:Point):Point=>[x*sx,y*sy];
-  if(grid){ctx.fillStyle='#304554';for(const [a,b] of frame.grid)line(ctx,point(a),point(b),w,h);}
-  if(orbits){ctx.fillStyle='#53677a';for(const path of frame.orbits)for(let i=1;i<path.length;i++)line(ctx,point(path[i-1]),point(path[i]),w,h);}
+  if(grid){ctx.fillStyle='#293957';for(const [a,b] of frame.grid)line(ctx,point(a),point(b),w,h);}
+  if(orbits){ctx.fillStyle='#526889';for(const path of frame.orbits)for(let i=1;i<path.length;i++)line(ctx,point(path[i-1]),point(path[i]),w,h);}
   const primary=frame.bodies.find(b=>b.id===0);
   for(const b of frame.bodies){
     const [x,y]=point(b.screen),r=Math.max(.75,b.screenRadius*scale);
@@ -65,7 +65,7 @@ export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:
     const tw=ctx.measureText(b.name).width+8*scale,th=16*scale;
     const lx=Math.max(0,Math.min(w-tw,x+b.screenRadius*scale*(b.id===0?1.8:b.id===1?1.55:1.16)+6*scale)),ly=Math.max(0,Math.min(h-th,y-th/2));
     if(used.some(([a,c,d,e])=>lx<a+d&&lx+tw>a&&ly<c+e&&ly+th>c))continue;
-    used.push([lx,ly,tw,th]);ctx.fillStyle='#080d15';ctx.fillRect(lx,ly,tw,th);
+    used.push([lx,ly,tw,th]);ctx.fillStyle=SPACE_BACKGROUND;ctx.fillRect(lx,ly,tw,th);
     ctx.fillStyle='#edf3fa';ctx.fillText(b.name,lx+4*scale,ly+2*scale);
   }
 }

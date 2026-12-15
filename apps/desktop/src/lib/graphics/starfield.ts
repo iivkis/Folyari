@@ -1,4 +1,5 @@
 /** Deterministic decorative background; not a world-space simulation. */
+export const SPACE_BACKGROUND = '#030615';
 export interface Star { x: number; y: number; phase: number; bright: boolean; }
 export function stars(count: number, seed = 0x464f4c59): Star[] {
   let state = seed >>> 0;
@@ -14,7 +15,7 @@ export function rasterSize(width: number, height: number, dpr: number): [number,
 }
 
 export function paint(ctx: Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'imageSmoothingEnabled'>, width: number, height: number, field: Star[], seconds: number): void {
-  ctx.fillStyle = '#080d15';
+  ctx.fillStyle = SPACE_BACKGROUND;
   ctx.fillRect(0, 0, width, height);
   ctx.imageSmoothingEnabled = false;
   for (const star of field) {

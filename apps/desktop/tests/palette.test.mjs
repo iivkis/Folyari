@@ -16,16 +16,24 @@ function luminance(hex){
   return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
 }
 test('night and solar light palette maintains readable token contrast',()=>{
-  const pairs=[["on-accent","accent"],["on-accent","accent-hover"],["text-primary","surface-panel"],["text-primary","surface-input"],["text-primary","surface-hover"],["text-secondary","surface-header"],["text-muted","surface-panel"],["text-muted","surface-header"],["accent-light","surface-selected"],["accent-light","surface-header"],["accent-ink","surface-header"],["accent-ink","surface-panel"],["danger","surface-panel"],["danger","surface-input"],["warning","surface-panel"],["success","surface-header"]];
+  const pairs=[["on-accent","accent"],["on-accent","accent-hover"],["accent","surface-panel"],["accent","surface-header"],["accent","surface-canvas"],["accent-ink","surface-header"],["text-primary","surface-canvas"],["text-primary","surface-panel"],["text-primary","surface-input"],["text-primary","surface-hover"],["text-secondary","surface-header"],["text-muted","surface-panel"],["text-muted","surface-header"],["accent-light","surface-selected"],["accent-light","surface-header"],["accent-ink","surface-header"],["accent-ink","surface-panel"],["danger","surface-panel"],["danger","surface-input"],["warning","surface-panel"],["success","surface-header"]];
   for(const [foreground,background] of pairs){
     const a=luminance(color(foreground)),b=luminance(color(background));
     const ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
     assert.ok(ratio>=4.5,foreground+' / '+background+': '+ratio.toFixed(2));
   }
-  assert.equal(color('surface-canvas'),'#08111a');
-  assert.equal(color('accent-light'),'#ffc85a');
-  assert.equal(color('border-focus'),'#ffe08a');
-  assert.equal(color('surface-panel'),'#16222f');
-  assert.equal(color('accent'),'#e86a2a');
-  assert.equal(color('danger'),'#ff8266');
+  assert.equal(color('surface-canvas'),'#050916');
+  assert.equal(color('accent-light'),'#ffe1a6');
+  assert.equal(color('border-focus'),'#fff0c8');
+  assert.equal(color('surface-panel'),'#0f1930');
+  assert.equal(color('accent'),'#f3cb85');
+  assert.equal(color('danger'),'#ff9689');
+  for(const name of ['surface-canvas','surface-input','surface-panel','surface-header','surface-hover','border-subtle','border-strong']){
+    const [r,g,b]=[1,3,5].map(i=>parseInt(color(name).slice(i,i+2),16));
+    assert.ok(b>g && g>=r && b-g>=10,name+' must remain distinctly blue');
+  }
+  for(const name of ['accent','accent-hover','accent-light','border-focus','warning']){
+    const [r,g,b]=[1,3,5].map(i=>parseInt(color(name).slice(i,i+2),16));
+    assert.ok(r>=235 && g>=195 && b>=120 && r>=g && g>b,name+' must remain softly sunlit');
+  }
 });

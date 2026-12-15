@@ -29,7 +29,7 @@ test('fixed-time point raster uses integer 1/2-pixel primitives', () => {
   paint(ctx, 64,64,field,0);
   assert.equal(calls.length, 11);
   assert.equal(ctx.imageSmoothingEnabled, false);
-  assert.deepEqual(calls[0], ['#080d15',0,0,64,64]);
+  assert.deepEqual(calls[0], ['#030615',0,0,64,64]);
   assert.ok(calls.slice(1).every(([,x,y,w,h]) => Number.isInteger(x) && Number.isInteger(y) && w === h && (w === 1 || w === 2)));
   const snapshot = structuredClone(calls);
   calls.length = 0;

@@ -32,11 +32,11 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   await until(() => !element<HTMLButtonElement>('login-submit').disabled);
   assert(!await sessionActive(), 'Initial session must be empty');
   const theme=getComputedStyle(document.documentElement);
-  assert(theme.getPropertyValue('--accent').trim()==='#e86a2a','Warm UI accent');
-  assert(theme.getPropertyValue('--surface-panel').trim()==='#16222f','Steel-blue UI panel');
-  assert(getComputedStyle(element<HTMLButtonElement>('login-submit')).backgroundColor==='rgb(232, 106, 42)','Primary button uses theme');
-  assert(theme.getPropertyValue('--accent-light').trim()==='#ffc85a','Solar selection accent');
-  assert(theme.getPropertyValue('--border-focus').trim()==='#ffe08a','Solar keyboard focus');
+  assert(theme.getPropertyValue('--accent').trim()==='#f3cb85','Warm UI accent');
+  assert(theme.getPropertyValue('--surface-panel').trim()==='#0f1930','Deep night-blue UI panel');
+  assert(getComputedStyle(element<HTMLButtonElement>('login-submit')).backgroundColor==='rgb(243, 203, 133)','Primary button uses theme');
+  assert(theme.getPropertyValue('--accent-light').trim()==='#ffe1a6','Solar selection accent');
+  assert(theme.getPropertyValue('--border-focus').trim()==='#fff0c8','Solar keyboard focus');
   const operator = element<HTMLInputElement>('operator');
   const key = element<HTMLInputElement>('access-key');
   assert(key.type === 'password', 'Key must be masked');
@@ -108,7 +108,7 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   ).join('|');
   assert([...fixture.querySelectorAll('button,input')].every(el=>getComputedStyle(el).borderRadius==='0px'),'Square UI controls');
   const warning=[...fixture.querySelectorAll('[role=status]')].find(el=>el.textContent?.trim()==='Warning');
-  assert(warning&&getComputedStyle(warning).color==='rgb(255, 200, 90)','Amber warning status');
+  assert(warning&&getComputedStyle(warning).color==='rgb(243, 203, 133)','Warm gold warning status');
   const panel=fixture.closest('section');
   assert(panel&&getComputedStyle(panel).borderRadius==='0px'&&getComputedStyle(panel).boxShadow==='none','Flat panel');
   assert(snapshot === 'button:Primary:false|button:Secondary:false|button:Disabled:true|input:text:false:false|input:text:true:false|input:password:false:true|status:Neutral|status:Success|status:Warning|status:Error', 'UI Kit semantic snapshot mismatch');
