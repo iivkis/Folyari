@@ -1,0 +1,26 @@
+name: Three.js dependency lock bootstrap
+on:
+  push:
+    branches: [dev]
+    paths: ['.github/workflows/three-lock-bootstrap.yml']
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: apps/desktop/.nvmrc
+      - name: Resolve exact Three.js versions without lifecycle scripts
+        working-directory: apps/desktop
+        run: |
+          cp package-lock.json /tmp/folyari-before.json
+          npm install --package-lock-only --ignore-scripts --save-exact --no-audit three@0.187.0
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact --no-audit @types/three@0.187.0
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("/tmp/folyari-before.json")),b=JSON.parse(fs.readFileSync("package-lock.json"));for(const [k,v] of Object.entries(b.packages)){if(JSON.stringify(a.packages[k])!==JSON.stringify(v))console.log("LOCK_ENTRY "+JSON.stringify([k,v]));}for(const k of Object.keys(a.packages)){if(!(k in b.packages))console.log("LOCK_DELETE "+JSON.stringify(k));}'
+          npm audit --package-lock-only --json
