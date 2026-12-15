@@ -32,7 +32,7 @@ function selectionColor(ctx:CanvasRenderingContext2D):string {
   const cached=selectionColors.get(ctx);
   if(cached)return cached;
   const doc=ctx.canvas.ownerDocument;
-  const color=doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue('--accent-light').trim() || '#ffe1a6';
+  const color=doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue('--accent-light').trim() || '#ffda63';
   selectionColors.set(ctx,color);
   return color;
 }
