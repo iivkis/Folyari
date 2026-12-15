@@ -43,3 +43,33 @@ jobs:
       - name: Scan Git history for secrets
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.2 git --redact --no-banner --log-opts="--all" /repo
+
+  windows-build:
+    name: Windows x64 preview
+    needs: [quality, secrets]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      RUSTFLAGS: "-C target-feature=+crt-static"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned Windows Rust toolchain
+        run: |
+          rustup toolchain install 1.92.0-x86_64-pc-windows-msvc --profile minimal --component rustfmt --component clippy
+          rustup target add x86_64-pc-windows-msvc --toolchain 1.92.0
+      - name: Windows workspace tests
+        run: cargo test --workspace --locked --target x86_64-pc-windows-msvc
+      - name: Compile Windows release executable
+        run: cargo build --release --locked -p folyari --target x86_64-pc-windows-msvc
+      - name: Package preview and license notices
+        run: python scripts/package_windows.py
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: FOLYARI-windows-x64-dev-${{ github.sha }}
+          path: target/preview/
+          if-no-files-found: error
+          retention-days: 30

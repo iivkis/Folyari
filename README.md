@@ -14,6 +14,10 @@ FOLYARI is currently in pre-release development. The first milestone is an indep
 
 All development takes place on the `dev` branch until the first release. The `main` branch is reserved for releases. Development is agent-driven, with automated testing and acceptance through GitHub Actions CI.
 
+### Windows development preview
+
+After the required Linux quality and secret-scanning jobs succeed on a push to `dev`, the Windows x64 job runs the workspace tests and builds an optimized MSVC executable with a static C runtime. Download the `FOLYARI-windows-x64-dev-<commit>` artifact from the successful [Engine CI run](https://github.com/iivkis/Folyari/actions/workflows/ci.yml?query=branch%3Adev). Sign in to GitHub, extract the ZIP, and run `.\\folyari.exe` from Windows Terminal or PowerShell. No Rust installation is required. The package includes build provenance, SHA-256, license notices and startup instructions. Artifacts expire after 30 days. The unsigned executable is for viewing the offline development prototype, not an official game release or a substitute for automated acceptance. Physical Windows terminal compatibility remains unverified even when Windows unit tests and compilation pass.
+
 ### Engine v0.1.0 — technical prototype
 
 The Cargo workspace contains an independent `engine` library and a `folyari` application. The engine provides terminal lifecycle, input events, scene management, rendering, reusable text fields, buttons, panels, focus and a semantic theme. FOLYARI uses these to implement a local Login and an interactive Stellar Atlas.
