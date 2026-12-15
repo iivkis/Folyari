@@ -3,7 +3,7 @@ use std::{cell::Cell, io};
 use engine::{Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind, Scene, Screen, Transition,
     ui::{Button, Field, Focus, Rect, Theme, Tone, centered, hit}};
 
-use crate::session::Session;
+use crate::{session::Session, stars};
 
 const SUBMIT: Button<'static> = Button::new("Initialize Session");
 
@@ -88,6 +88,7 @@ impl Scene for Login {
             screen.text("Window too small\nEsc - Exit");
             return;
         };
+        stars::render(screen);
         screen.panel(layout.panel, "FOLYARI", &self.theme);
         screen.label(layout.row(1), "LOGIN", Tone::Accent, &self.theme);
         screen.label(layout.row(2), "Operator ID", Tone::Normal, &self.theme);

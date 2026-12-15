@@ -1,5 +1,6 @@
-use ratatui::{Frame, widgets::{Paragraph, Wrap, Block, Borders}, layout::Alignment};
+use ratatui::{Frame, widgets::{Paragraph, Wrap, Block, Borders, Clear}, layout::Alignment};
 
+use crate::render::Canvas;
 use crate::ui::{Button, Field, Rect, Theme, Tone};
 
 /// A frame-scoped rendering surface. The game never owns a terminal backend.
@@ -28,8 +29,15 @@ impl<'frame, 'buffer> Screen<'frame, 'buffer> {
         );
     }
 
+    /// Draw procedural graphics before overlaying the UI.
+    pub fn canvas(&mut self, area: Rect, canvas: &Canvas) {
+        let area = self.frame.area().intersection(area);
+        canvas.render(self.frame, area);
+    }
+
     pub fn panel(&mut self, area: Rect, title: &str, theme: &Theme) {
         let area = self.frame.area().intersection(area);
+        self.frame.render_widget(Clear, area);
         self.frame.render_widget(Block::default().borders(Borders::ALL).title(title)
             .style(theme.style(Tone::Normal)).border_style(theme.style(Tone::Muted)), area);
     }

@@ -6,6 +6,7 @@ mod scene;
 mod screen;
 mod terminal;
 pub mod ui;
+pub mod render;
 
 pub use app::run;
 pub use event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};

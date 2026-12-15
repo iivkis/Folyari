@@ -91,6 +91,7 @@ class TerminalLifecycle(unittest.TestCase):
         code, output = self.exercise([APP], actions=((b"LOGIN", b"\x1b"),))
         self.assertEqual(code, 0)
         self.assertIn(b"FOLYARI", output)
+        self.assertTrue(any(0x2801 <= ord(ch) <= 0x28ff for ch in output.decode("utf-8", errors="replace")), "Login background has no Braille stars")
 
     def test_keyboard_login_failure_success_and_resize(self):
         code, output = self.exercise([APP], actions=(
