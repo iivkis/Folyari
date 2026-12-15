@@ -163,6 +163,13 @@ impl Atlas {
 }
 
 impl Scene for Atlas {
+    fn diagnostics(&self) -> engine::diagnostics::SceneInfo {
+        engine::diagnostics::SceneInfo {
+            name: Some("Stellar Atlas"), objects: Some(BODIES.len()), zoom: Some(self.camera.zoom()),
+            marker: Layout::new(self.area.get()).map(|_| Marker::Braille),
+        }
+    }
+
     fn event(&mut self, event: Event) -> io::Result<Transition> {
         if event.is_key(KeyCode::Esc) {
             return Ok(Transition::Switch(Box::new(Login::default())));

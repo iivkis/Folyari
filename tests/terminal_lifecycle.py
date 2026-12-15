@@ -129,6 +129,18 @@ class TerminalLifecycle(unittest.TestCase):
         self.assertIn(b"PAUSED", output)
         self.assertNotIn(b"demo", output)
 
+    def test_diagnostics_toggle(self):
+        code, output = self.exercise([APP], actions=(
+            (b"LOGIN", b"\x1bOR"),
+            (b"DIAGNOSTICS", b"\x1bOR"),
+            (b"LOGIN", b"\x1b"),
+        ))
+        self.assertEqual(code, 0)
+        self.assertIn(b"FPS:", output)
+        self.assertIn(b"Scene:Login", output)
+        self.assertIn(b"Zoom:N/A", output)
+        self.assertIn(b"Marker:Braille", output)
+
     def test_update_error(self):
         code, output = self.exercise([PROBE, "error"])
         self.assertNotEqual(code, 0)

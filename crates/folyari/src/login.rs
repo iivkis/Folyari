@@ -56,6 +56,13 @@ impl Login {
 }
 
 impl Scene for Login {
+    fn diagnostics(&self) -> engine::diagnostics::SceneInfo {
+        engine::diagnostics::SceneInfo {
+            name: Some("Login"), objects: None, zoom: None,
+            marker: Layout::new(self.area.get()).map(|_| engine::render::Marker::Braille),
+        }
+    }
+
     fn event(&mut self, event: Event) -> io::Result<Transition> {
         if event.is_key(KeyCode::Esc) { return Ok(Transition::Exit); }
         if let Event::Resize { width, height } = event {

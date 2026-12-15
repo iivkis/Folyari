@@ -27,6 +27,8 @@ jobs:
       - run: cargo build -p engine --example lifecycle_probe --locked
       - name: Terminal lifecycle (Linux PTY)
         run: python3 tests/terminal_lifecycle.py
+      - name: Renderer comparison (release TestBackend)
+        run: cargo test -p engine --release --locked render::experiments::marker_comparison -- --ignored --nocapture
 
   secrets:
     runs-on: ubuntu-24.04

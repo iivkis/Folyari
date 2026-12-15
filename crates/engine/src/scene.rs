@@ -1,6 +1,6 @@
 use std::{io, time::Duration};
 
-use crate::{Event, Screen};
+use crate::{Event, Screen, diagnostics::SceneInfo};
 
 /// A request from the current scene. Transitions are applied by the engine.
 pub enum Transition {
@@ -18,6 +18,7 @@ pub trait Scene {
     fn event(&mut self, _event: Event) -> io::Result<Transition> { Ok(Transition::Stay) }
     fn update(&mut self, _delta: Duration) -> io::Result<()> { Ok(()) }
     fn render(&self, screen: &mut Screen<'_, '_>);
+    fn diagnostics(&self) -> SceneInfo { SceneInfo::default() }
 }
 
 pub(crate) struct SceneManager {
@@ -58,6 +59,10 @@ impl SceneManager {
         if let Some(scene) = self.active.as_ref() {
             scene.render(screen);
         }
+    }
+
+    pub(crate) fn diagnostics(&self) -> SceneInfo {
+        self.active.as_ref().map_or_else(SceneInfo::default, |scene| scene.diagnostics())
     }
 
     pub(crate) fn finish(&mut self) -> io::Result<()> {
