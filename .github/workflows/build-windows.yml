@@ -53,6 +53,17 @@ jobs:
       - name: Native WebView IPC smoke
         shell: pwsh
         run: ./tests/desktop_smoke.ps1
+      - name: External desktop E2E (Microsoft Edge WebDriver)
+        shell: pwsh
+        run: ./scripts/desktop_webdriver.ps1
+      - name: Upload desktop test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: FOLYARI-desktop-evidence-${{ github.sha }}
+          path: target/desktop-evidence/
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Package GUI executable and notices
         run: python scripts/package_desktop.py
       - name: Upload GUI development preview
