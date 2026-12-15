@@ -1,4 +1,6 @@
-use ratatui::{Frame, widgets::{Paragraph, Wrap}};
+use ratatui::{Frame, widgets::{Paragraph, Wrap, Block, Borders}, layout::Alignment};
+
+use crate::ui::{Button, Field, Rect, Theme, Tone};
 
 /// A frame-scoped rendering surface. The game never owns a terminal backend.
 pub struct Screen<'frame, 'buffer> {
@@ -10,17 +12,42 @@ impl<'frame, 'buffer> Screen<'frame, 'buffer> {
         Self { frame }
     }
 
-    /// The current drawable dimensions in terminal cells.
     pub fn size(&self) -> (u16, u16) {
         let area = self.frame.area();
         (area.width, area.height)
     }
 
-    /// Render text within the current frame. The runtime owns presentation.
+    pub fn area(&self) -> Rect {
+        self.frame.area()
+    }
+
     pub fn text(&mut self, text: &str) {
         self.frame.render_widget(
             Paragraph::new(text).wrap(Wrap { trim: false }),
             self.frame.area(),
         );
+    }
+
+    pub fn panel(&mut self, area: Rect, title: &str, theme: &Theme) {
+        let area = self.frame.area().intersection(area);
+        self.frame.render_widget(Block::default().borders(Borders::ALL).title(title)
+            .style(theme.style(Tone::Normal)).border_style(theme.style(Tone::Muted)), area);
+    }
+
+    pub fn label(&mut self, area: Rect, text: &str, tone: Tone, theme: &Theme) {
+        let area = self.frame.area().intersection(area);
+        self.frame.render_widget(Paragraph::new(text).style(theme.style(tone)), area);
+    }
+
+    pub fn field(&mut self, area: Rect, field: &Field, focused: bool, theme: &Theme) {
+        let area = self.frame.area().intersection(area);
+        let text = field.display(area.width);
+        self.label(area, &text, if focused { Tone::Focused } else { Tone::Normal }, theme);
+    }
+
+    pub fn button(&mut self, area: Rect, button: &Button, focused: bool, theme: &Theme) {
+        let area = self.frame.area().intersection(area);
+        self.frame.render_widget(Paragraph::new(button.label()).alignment(Alignment::Center)
+            .style(theme.style(if focused { Tone::Focused } else { Tone::Accent })), area);
     }
 }

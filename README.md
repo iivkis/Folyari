@@ -14,9 +14,11 @@ FOLYARI is currently in pre-release development. The first milestone is an indep
 
 All development takes place on the `dev` branch until the first release. The `main` branch is reserved for releases. Development is agent-driven, with automated testing and acceptance through GitHub Actions CI.
 
-### Engine v0.0.2
+### Engine v0.0.3
 
-The Cargo workspace contains an independent `engine` library and a `folyari` application. The engine owns terminal initialization, cleanup, input polling, mouse capture, scene lifecycle, rendering and frame pacing. The application provides two minimal scenes through the engine API. Enter or left click opens Details; Escape returns to Home, and Escape on Home exits. Resize is routed to the active scene; the current window size is displayed. The scene API replaces the initial text-only runtime API.
+The Cargo workspace contains an independent `engine` library and a `folyari` application. The engine provides terminal lifecycle, input events, scene management, rendering, reusable text fields, buttons, panels, focus and a semantic theme. FOLYARI uses these to implement a local Login and a minimal post-login session.
+
+Synthetic credentials: Operator ID `operator`, Access Key `demo`. These are public development fixtures, not real authentication. The key is masked and cleared after submission; no credential storage or logging is implemented. Tab / Shift+Tab cycles focus, Backspace edits a field, Enter submits, and left click selects a field or activates the button. Escape returns from the session or exits from Login. Layouts below 34x16 cells show a small-window message.
 
 Rust 1.92.0 is selected by `rust-toolchain.toml`. Direct dependencies are Ratatui 0.29.0 and Crossterm 0.28.1, under their respective third-party licenses.
 
@@ -25,9 +27,9 @@ cargo build --workspace
 cargo run -p folyari
 ```
 
-These commands describe development usage; technical acceptance is exclusively automated in GitHub Actions. The initial CI configuration uses Ubuntu 24.04 and a Linux PTY harness for keyboard and mouse navigation, resize, normal exit, error, unwinding panic, and partial initialization failure. Other platforms and physical terminal/font compatibility remain unverified. Restoration cannot be guaranteed when the process is forcibly terminated or the output device fails.
+These commands describe development usage; technical acceptance is exclusively automated in GitHub Actions. The initial CI configuration uses Ubuntu 24.04 and a Linux PTY harness for keyboard and mouse login, failed and successful login, resize, normal exit, error, unwinding panic, and partial initialization failure. Other platforms and physical terminal/font compatibility remain unverified. Restoration cannot be guaranteed when the process is forcibly terminated or the output device fails.
 
-This is a development milestone, not a game release. Login, Canvas, camera, animation, and world simulation are not implemented at this stage. CI results for the current commit determine its acceptance.
+This is a development milestone, not a game release. Canvas, the animated Login background, Stellar Atlas, camera, animation, and world simulation are not implemented at this stage. CI results for the current commit determine its acceptance.
 
 ## License
 

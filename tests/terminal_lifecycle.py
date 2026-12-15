@@ -88,21 +88,32 @@ class TerminalLifecycle(unittest.TestCase):
             os.close(slave)
 
     def test_demo_exit(self):
-        code, output = self.exercise([APP], actions=((b"HOME", b"\x1b"),))
+        code, output = self.exercise([APP], actions=((b"LOGIN", b"\x1b"),))
         self.assertEqual(code, 0)
         self.assertIn(b"FOLYARI", output)
 
-    def test_keyboard_mouse_resize_and_scene_switches(self):
+    def test_keyboard_login_failure_success_and_resize(self):
         code, output = self.exercise([APP], actions=(
-            (b"HOME", b"\r"),
-            (b"DETAILS", b"\x1b"),
-            (b"HOME", b"\x1b[<0;2;2M"),
-            (b"DETAILS", (42, 12)),
-            (b"RESIZE=42x12", b"\x1b"),
-            (b"HOME", b"\x1b"),
+            (b"LOGIN", b"operator\twrong\r"),
+            (b"Denied", b"demox\x7f\r"),
+            (b"Granted", (42, 20)),
+            (b"RESIZE=42x20", b"\x1b"),
+            (b"LOGIN", b"\x1b"),
         ))
         self.assertEqual(code, 0)
-        self.assertIn(b"RESIZE=42x12", output)
+        self.assertIn(b"Denied", output)
+        self.assertIn(b"Granted", output)
+        self.assertNotIn(b"wrong", output)
+        self.assertNotIn(b"demox", output)
+
+    def test_mouse_login_and_session_return(self):
+        code, output = self.exercise([APP], actions=(
+            (b"LOGIN", b"\x1b[<0;21;8Moperator\x1b[<0;21;11Mdemo\x1b[<0;21;14M"),
+            (b"Granted", b"\x1b"),
+            (b"LOGIN", b"\x1b"),
+        ))
+        self.assertEqual(code, 0)
+        self.assertNotIn(b"demo", output)
 
     def test_update_error(self):
         code, output = self.exercise([PROBE, "error"])
