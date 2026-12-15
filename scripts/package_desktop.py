@@ -30,9 +30,10 @@ def main():
     shutil.copy2(SOURCE, OUTPUT / "FOLYARI.exe")
     shutil.copy2(ROOT / "LICENSE", OUTPUT / "LICENSE")
     rows = []
+    # Cargo emits UTF-8 JSON, regardless of the Windows ANSI code page.
     meta = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", TARGET],
-        cwd=ROOT, text=True))
+        cwd=ROOT, encoding="utf-8"))
     for p in meta["packages"]:
         if p["id"] in meta["workspace_members"]:
             continue
