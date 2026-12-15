@@ -169,7 +169,7 @@
       </section>
       <section class="block" aria-labelledby="simulation-heading">
         <h2 class="section-label" id="simulation-heading">LOCAL SIMULATION</h2>
-        <div class="sim-state"><Status>{frame?.paused?'Paused':'Running'} · {frame?.speed??1}×</Status><span id="sim-seconds">{frame?.seconds.toFixed(2)??'—'} s</span></div>
+        <div class="sim-state"><Status tone={frame?.paused?'warning':frame?'success':'neutral'}>{frame?.paused?'Paused':frame?'Running':'Waiting'} · {frame?.speed??1}×</Status><span id="sim-seconds">{frame?.seconds.toFixed(2)??'—'} s</span></div>
         <div class="pair"><Button variant="secondary" onclick={()=>control('slower')} disabled={controlling}>Slower</Button><Button variant="secondary" onclick={()=>control('faster')} disabled={controlling}>Faster</Button></div>
         <div class="pause"><Button id="pause-toggle" variant="secondary" onclick={()=>control('pause')} disabled={controlling||!frame}>{frame?.paused?'Resume':'Pause'}</Button></div>
       </section>
@@ -191,7 +191,7 @@
   .viewport-bar{display:flex;align-items:center;gap:12px;min-width:0;background:var(--surface-header);border-bottom:1px solid var(--border-subtle);}
   .section-label{font:600 12px var(--font-data);letter-spacing:.04em;color:var(--text-secondary);margin:0;padding:9px 10px;background:var(--surface-header);}
   .map-tag{font:12px var(--font-data);color:var(--text-secondary);flex:1;min-width:0;}
-  .zoom-readout{font:12px var(--font-data);color:var(--accent);padding:0 10px;}
+  .zoom-readout{font:12px var(--font-data);color:var(--accent-light);padding:0 10px;}
   .map{min-width:0;min-height:0;position:relative;overflow:hidden;background:var(--surface-canvas);}
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;}
   .loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text-secondary);}
@@ -210,9 +210,11 @@
   .range-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--border-subtle);font-size:13px;color:var(--text-secondary);}
   .range-row span{font-family:var(--font-data);}
   input[type=range]{grid-column:1/-1;width:100%;min-width:0;margin:0;appearance:none;background:var(--surface-input);height:16px;border:1px solid var(--border-subtle);border-radius:0;}
-  input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:16px;background:var(--accent);border:1px solid var(--border-strong);border-radius:0;}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:16px;background:var(--accent-hover);border:1px solid var(--border-strong);border-radius:0;}
   .sim-state{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border-subtle);font:12px var(--font-data);}
   .pause{display:grid;}
+  #sim-seconds{color:var(--accent-light);font-variant-numeric:tabular-nums;}
+  #selected-body{color:var(--accent-light);}
   .model-note{margin:0;padding:10px;color:var(--text-muted);font:11px var(--font-data);}
   @media(max-width:720px){.atlas{height:auto;}.workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:380px auto;}aside{overflow:visible;border-left:0;border-top:1px solid var(--border-strong);}.link{padding:0 6px;}.section-label{letter-spacing:0;}}
 </style>

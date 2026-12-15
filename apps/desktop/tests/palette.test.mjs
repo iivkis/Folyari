@@ -15,14 +15,17 @@ function luminance(hex){
     .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
   return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
 }
-test('steel-blue and warm accents maintain readable token contrast',()=>{
-  const pairs=[["on-accent","accent"],["on-accent","accent-hover"],["text-primary","surface-panel"],["text-secondary","surface-header"],["text-muted","surface-panel"],["text-muted","surface-header"],["accent","surface-selected"],["accent","surface-header"],["danger","surface-panel"],["success","surface-header"]];
+test('night and solar light palette maintains readable token contrast',()=>{
+  const pairs=[["on-accent","accent"],["on-accent","accent-hover"],["text-primary","surface-panel"],["text-primary","surface-input"],["text-primary","surface-hover"],["text-secondary","surface-header"],["text-muted","surface-panel"],["text-muted","surface-header"],["accent-light","surface-selected"],["accent-light","surface-header"],["accent-ink","surface-header"],["accent-ink","surface-panel"],["danger","surface-panel"],["danger","surface-input"],["warning","surface-panel"],["success","surface-header"]];
   for(const [foreground,background] of pairs){
     const a=luminance(color(foreground)),b=luminance(color(background));
     const ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
     assert.ok(ratio>=4.5,foreground+' / '+background+': '+ratio.toFixed(2));
   }
+  assert.equal(color('surface-canvas'),'#08111a');
+  assert.equal(color('accent-light'),'#ffc85a');
+  assert.equal(color('border-focus'),'#ffe08a');
   assert.equal(color('surface-panel'),'#16222f');
-  assert.equal(color('accent'),'#ff9a5c');
-  assert.equal(color('danger'),'#ff8b79');
+  assert.equal(color('accent'),'#e86a2a');
+  assert.equal(color('danger'),'#ff8266');
 });

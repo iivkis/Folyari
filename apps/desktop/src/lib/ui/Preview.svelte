@@ -16,6 +16,7 @@
     <Field id="kit-password" label="Password field" type="password" value="sample" disabled />
     <Status>Neutral</Status>
     <Status tone="success">Success</Status>
+    <Status tone="warning">Warning</Status>
     <Status tone="error">Error</Status>
   </div>
 </Panel>

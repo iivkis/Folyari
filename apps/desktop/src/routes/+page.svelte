@@ -121,7 +121,7 @@
   header, footer, .center { position:relative; z-index:var(--layer-content); min-width:0; }
   header { display:flex; align-items:center; gap:12px; min-height:40px; background:var(--surface-header); border-bottom:1px solid var(--border-strong); padding-right:12px; }
   .brand { display:flex; align-items:center; gap:10px; align-self:stretch; padding-right:16px; border-right:1px solid var(--border-strong); letter-spacing:.14em; font-weight:700; font-size:14px; }
-  .mark { width:40px; align-self:stretch; display:grid; place-items:center; border-right:1px solid var(--border-subtle); color:var(--accent); letter-spacing:0; }
+  .mark { width:40px; align-self:stretch; display:grid; place-items:center; border-right:1px solid var(--border-subtle); color:var(--accent-light); letter-spacing:0; }
   .mode { flex:1; font:12px var(--font-data); color:var(--text-secondary); }
   .center { display:grid; place-items:center; min-width:0; padding:24px; }
   .atlas-layout { position:relative; display:block; min-height:0; padding:0; }

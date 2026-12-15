@@ -32,9 +32,11 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   await until(() => !element<HTMLButtonElement>('login-submit').disabled);
   assert(!await sessionActive(), 'Initial session must be empty');
   const theme=getComputedStyle(document.documentElement);
-  assert(theme.getPropertyValue('--accent').trim()==='#ff9a5c','Warm UI accent');
+  assert(theme.getPropertyValue('--accent').trim()==='#e86a2a','Warm UI accent');
   assert(theme.getPropertyValue('--surface-panel').trim()==='#16222f','Steel-blue UI panel');
-  assert(getComputedStyle(element<HTMLButtonElement>('login-submit')).backgroundColor==='rgb(255, 154, 92)','Primary button uses theme');
+  assert(getComputedStyle(element<HTMLButtonElement>('login-submit')).backgroundColor==='rgb(232, 106, 42)','Primary button uses theme');
+  assert(theme.getPropertyValue('--accent-light').trim()==='#ffc85a','Solar selection accent');
+  assert(theme.getPropertyValue('--border-focus').trim()==='#ffe08a','Solar keyboard focus');
   const operator = element<HTMLInputElement>('operator');
   const key = element<HTMLInputElement>('access-key');
   assert(key.type === 'password', 'Key must be masked');
@@ -105,9 +107,11 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
     'status:' + el.textContent?.trim()
   ).join('|');
   assert([...fixture.querySelectorAll('button,input')].every(el=>getComputedStyle(el).borderRadius==='0px'),'Square UI controls');
+  const warning=[...fixture.querySelectorAll('[role=status]')].find(el=>el.textContent?.trim()==='Warning');
+  assert(warning&&getComputedStyle(warning).color==='rgb(255, 200, 90)','Amber warning status');
   const panel=fixture.closest('section');
   assert(panel&&getComputedStyle(panel).borderRadius==='0px'&&getComputedStyle(panel).boxShadow==='none','Flat panel');
-  assert(snapshot === 'button:Primary:false|button:Secondary:false|button:Disabled:true|input:text:false:false|input:text:true:false|input:password:false:true|status:Neutral|status:Success|status:Error', 'UI Kit semantic snapshot mismatch');
+  assert(snapshot === 'button:Primary:false|button:Secondary:false|button:Disabled:true|input:text:false:false|input:text:true:false|input:password:false:true|status:Neutral|status:Success|status:Warning|status:Error', 'UI Kit semantic snapshot mismatch');
   const canvas = document.createElement('canvas');
   canvas.width = 64; canvas.height = 64;
   const ctx = canvas.getContext('2d', { alpha: false });

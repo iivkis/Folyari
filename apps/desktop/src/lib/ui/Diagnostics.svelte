@@ -28,6 +28,6 @@
 </section>
 <style>
   .diagnostics { position:absolute; right:0; top:0; z-index:3; width:min(390px,100%); max-height:100%; overflow-y:auto; background:var(--surface-panel); border:1px solid var(--border-strong); }
-  header { display:flex; justify-content:space-between; align-items:center; gap:8px; padding-left:10px; background:var(--surface-header); border-bottom:1px solid var(--border-strong); font-size:12px; color:var(--accent); }
+  header { display:flex; justify-content:space-between; align-items:center; gap:8px; padding-left:10px; background:var(--surface-header); border-bottom:1px solid var(--border-strong); font-size:12px; color:var(--accent-ink); }
   p { color:var(--text-secondary); font-size:12px; line-height:1.45; margin:0; padding:10px; border-top:1px solid var(--border-subtle); }
 </style>
