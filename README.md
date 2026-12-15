@@ -36,6 +36,27 @@ The CI renderer comparison runs in release mode on TestBackend with 12 warmup fr
 cargo test -p engine --release --locked render::experiments::marker_comparison -- --ignored --nocapture
 ```
 
+#### Recorded comparison (v0.0.7)
+
+Source: [GitHub Actions run 49636256450](https://github.com/iivkis/Folyari/actions/runs/49636256450), commit `bafa4ff`, Ubuntu 24.04, Rust 1.92.0, release TestBackend. Each row represents 120 measured frames after 12 warmup frames.
+
+| Marker | Cells | Background points | Prepare mean (ms) | Render mean (ms) | Render p95 (ms) | Occupied cells (last frame) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Braille | 80x24 | 180 | 0.001213 | 0.108585 | 0.119597 | 422 |
+| HalfBlock | 80x24 | 180 | 0.001252 | 0.112552 | 0.148180 | 423 |
+| Block | 80x24 | 180 | 0.001130 | 0.088815 | 0.094971 | 431 |
+| Braille | 80x24 | 1800 | 0.005642 | 0.140468 | 0.153197 | 1368 |
+| HalfBlock | 80x24 | 1800 | 0.005546 | 0.150515 | 0.156673 | 1372 |
+| Block | 80x24 | 1800 | 0.005641 | 0.125261 | 0.131936 | 1361 |
+| Braille | 160x48 | 180 | 0.001416 | 0.319511 | 0.518910 | 701 |
+| HalfBlock | 160x48 | 180 | 0.001407 | 0.320848 | 0.333094 | 693 |
+| Block | 160x48 | 180 | 0.001334 | 0.244747 | 0.252083 | 707 |
+| Braille | 160x48 | 1800 | 0.005994 | 0.355656 | 0.373985 | 2195 |
+| HalfBlock | 160x48 | 1800 | 0.005751 | 0.386412 | 0.396057 | 2185 |
+| Block | 160x48 | 1800 | 0.005727 | 0.304444 | 0.312503 | 2191 |
+
+In this run Block had the lowest mean render time in each tested configuration. Braille retains up to eight dots per cell versus two for HalfBlock and one for Block; it remains the default for detail. Occupied cells are not a measure of subcell detail. The largest observed render p95 was 0.519 ms, well below the nominal 16.67 ms frame budget for this synthetic buffer workload only. This does not establish real-terminal FPS: terminal I/O, font appearance, scheduling, complete scene costs, Windows/macOS and physical displays remain unverified. No custom renderer is justified by these limited measurements; further evidence would be required to replace Ratatui Canvas.
+
 Rust 1.92.0 is selected by `rust-toolchain.toml`. Direct dependencies are Ratatui 0.29.0 and Crossterm 0.28.1, under their respective third-party licenses.
 
 ```sh
