@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import { readAtlas,controlAtlas,type Frame,type Control,type View } from '../ipc/atlas';
   import { stars,rasterSize } from './starfield';
-  import { paintAtlas,pick } from './atlas';
+  import { atlasLabels,pick,type AtlasLabel } from './atlas';
+  import { mountGpu } from './gpu';
   import Button from '../ui/Button.svelte';
   import Status from '../ui/Status.svelte';
   import Diagnostics from '../ui/Diagnostics.svelte';
@@ -13,6 +14,7 @@
   let canvas:HTMLCanvasElement;
   let frame=$state.raw<Frame|null>(null);
   let displayed:Frame|null=null;
+  let labels=$state.raw<AtlasLabel[]>([]),graphicsError=$state<string|null>(null),adapter=$state('N/A');
   const snapshots=new SnapshotBuffer();
   let diagnostics=$state(false);
   const intervals=new Samples(),preparation=new Samples(),renders=new Samples(),roundTrips=new Samples(),updates=new Samples(),projections=new Samples(),snapshotIntervals=new Samples(),snapshotAges=new Samples(),longFrames=new Samples();
@@ -65,8 +67,7 @@
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   }
   onMount(()=>{
-    const ctx=canvas.getContext('2d',{alpha:false});
-    if(!ctx){error=true;return;}
+    const surface=mountGpu(canvas,message=>{graphicsError=message;if(message){displayed=null;labels=[];canvas.dataset.renderer='unavailable';adapter='N/A';}});
     const field=stars(900),motion=matchMedia('(prefers-reduced-motion: reduce)');
     let alive=true,raf=0,timer:ReturnType<typeof setTimeout>|undefined;
     const start=performance.now();
@@ -94,7 +95,8 @@
       if(!alive)return;
       const begin=performance.now();
       const presentation=snapshots.at(now);
-      if(!document.hidden&&presentation&&ctx){
+      const renderer=surface.renderer;
+      if(!document.hidden&&presentation&&renderer){
         if(lastFrame!==null){const dt=now-lastFrame;intervals.add(dt);longFrames.add(dt>25?1:0);}
         lastFrame=now;
         const [w,h]=rasterSize(canvas.clientWidth,canvas.clientHeight,devicePixelRatio);
@@ -104,9 +106,10 @@
           preparation.add(drawStart-begin);
           const received=snapshots.latestReceived;
           if(received!==null)snapshotAges.add(Math.max(0,now-received));
-          paintAtlas(ctx,w,h,presentation,field,motion.matches?0:(now-start)/1000,selected,grid,orbits);
+          renderer.atlas(presentation,field,motion.matches?0:(now-start)/1000,selected,grid,orbits);
+          labels=atlasLabels(presentation);
           renders.add(performance.now()-drawStart);
-          displayed=presentation;
+          displayed=presentation;canvas.dataset.renderer='webgl2';adapter=renderer.adapter;
           if(diagnostics&&now-lastPublish>=250){publishMetrics();lastPublish=now;}
         }
       }
@@ -115,10 +118,10 @@
     }
     function wheel(event:WheelEvent){event.preventDefault();zoomBy(event.deltaY<0?1.12:1/1.12);}
     canvas.addEventListener('wheel',wheel,{passive:false});
-    function visibility(){cancelAnimationFrame(raf);visibilityEpoch++;snapshots.clear();displayed=null;lastReceived=null;lastFrame=null;intervals.clear();snapshotIntervals.clear();snapshotAges.clear();longFrames.clear();if(!document.hidden)raf=requestAnimationFrame(draw);}
+    function visibility(){cancelAnimationFrame(raf);visibilityEpoch++;snapshots.clear();displayed=null;labels=[];lastReceived=null;lastFrame=null;intervals.clear();snapshotIntervals.clear();snapshotAges.clear();longFrames.clear();if(!document.hidden)raf=requestAnimationFrame(draw);}
     document.addEventListener('visibilitychange',visibility);
     void sample();if(!document.hidden)raf=requestAnimationFrame(draw);
-    return()=>{alive=false;cancelAnimationFrame(raf);if(timer!==undefined)clearTimeout(timer);canvas.removeEventListener('wheel',wheel);document.removeEventListener('visibilitychange',visibility);};
+    return()=>{alive=false;cancelAnimationFrame(raf);if(timer!==undefined)clearTimeout(timer);canvas.removeEventListener('wheel',wheel);document.removeEventListener('visibilitychange',visibility);surface.dispose();};
   });
 </script>
 <svelte:window onkeydown={keyboard}/>
@@ -137,8 +140,14 @@
       </div>
       <div class="map">
         <canvas id="atlas-canvas" bind:this={canvas} onpointerdown={select} aria-label="Projected stellar system"></canvas>
-        {#if !frame}<div class="loading" role="status">{error?'Atlas unavailable':'Acquiring spatial data…'}</div>{/if}
-        {#if diagnostics}<Diagnostics scene="Stellar Atlas" {...stats} objects={frame?.bodies.length??null} {zoom} close={()=>diagnostics=false}/>{/if}
+        {#if graphicsError}<div class="loading" role="status">{graphicsError}</div>
+        {:else if !frame}<div class="loading" role="status">{error?'Atlas unavailable':'Acquiring spatial data…'}</div>
+        {:else}
+          {#each labels as label (label.id)}
+            <span class="map-label" style:left={label.left/frame.width*100+'%'} style:top={label.top/frame.height*100+'%'} style:width={label.width+'px'}>{label.name}</span>
+          {/each}
+        {/if}
+        {#if diagnostics}<Diagnostics scene="Stellar Atlas" {adapter} {...stats} objects={frame?.bodies.length??null} {zoom} close={()=>diagnostics=false}/>{/if}
       </div>
       <div class="tools">
         <Button variant="secondary" onclick={()=>zoomBy(.8)} aria-label="Zoom out">−</Button>
@@ -207,6 +216,7 @@
   .zoom-readout{font:12px var(--font-data);color:var(--accent-light);padding:0 10px;}
   .map{min-width:0;min-height:0;position:relative;overflow:hidden;background:var(--surface-canvas);}
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;}
+  .map-label{position:absolute;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#030615;color:#edf3fa;font:13px/16px sans-serif;padding:0 4px;}
   .loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text-secondary);}
   .tools{display:flex;flex-wrap:wrap;min-width:0;background:var(--surface-header);border-top:1px solid var(--border-strong);}
   .toolbar-spacer{flex:1;}

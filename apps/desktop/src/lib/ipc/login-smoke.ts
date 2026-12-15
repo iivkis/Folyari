@@ -2,10 +2,10 @@ import { tick } from 'svelte';
 import { confirmSmoke } from './foundation';
 import { sessionActive } from './session';
 import { readAtlas, controlAtlas } from './atlas';
-import { stars, paint, SPACE_BACKGROUND } from '../graphics/starfield';
+import { stars, SPACE_BACKGROUND } from '../graphics/starfield';
 import { renderExperiments } from '../graphics/benchmark';
-import { paintAtlas } from '../graphics/atlas';
-import { bodyPixels,spriteSpec,paintBody } from '../graphics/body-art';
+import { GpuRenderer } from '../graphics/gpu';
+import { bodyPixels,spriteSpec } from '../graphics/body-art';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -77,7 +77,7 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(invalid,'Invalid viewport rejected');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'F3',bubbles:true}));
   await until(()=>!!document.getElementById('engine-diagnostics'));
-  assert(document.getElementById('engine-diagnostics')?.textContent?.includes('Canvas submit'),'Diagnostic metrics visible');
+  assert(document.getElementById('engine-diagnostics')?.textContent?.includes('WebGL submit'),'Diagnostic metrics visible');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'F3',bubbles:true}));
   await until(()=>!document.getElementById('engine-diagnostics'));
   // Pixel-level contract for the new procedural sphere textures.
@@ -91,26 +91,29 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(day.some((v,i)=>v!==night[i]),'Directional planet lighting');
   // A real raster must distinguish fractional placement while preserving an opaque core.
   const motionCanvas=document.createElement('canvas');motionCanvas.width=128;motionCanvas.height=128;
-  const motionCtx=motionCanvas.getContext('2d');assert(motionCtx,'Motion canvas');
+  const motionRenderer=new GpuRenderer(motionCanvas);
   function centroid(x:number,dpr:number){
-    motionCtx!.clearRect(0,0,128,128);paintBody(motionCtx!,'fol',x*dpr,24*dpr,8*dpr,0,0);
-    const pixels=motionCtx!.getImageData(0,0,128,128).data;
+    motionRenderer.clear();motionRenderer.sprite('fol',x*dpr,24*dpr,8*dpr,0,0);
+    const pixels=motionRenderer.readPixels();
     let mass=0,weighted=0;
-    for(let i=3;i<pixels.length;i+=4){mass+=pixels[i];weighted+=pixels[i]*((i-3)/4%128+.5);}
+    for(let i=0;i<pixels.length;i+=4){const weight=Math.max(0,pixels[i]-3);mass+=weight;weighted+=weight*(i/4%128+.5);}
     return weighted/mass;
   }
   for(const dpr of [1,1.25,1.5,2]){
     const a=centroid(24,dpr),b=centroid(24+.25/dpr,dpr),c=centroid(24+.5/dpr,dpr);
     assert(b>a&&c>b,'Subpixel sprite centroid moves at DPR '+dpr);
   }
+  motionRenderer.dispose();
   const rasterCanvas=document.createElement('canvas');rasterCanvas.width=320;rasterCanvas.height=240;
-  const rasterCtx=rasterCanvas.getContext('2d',{alpha:false});assert(rasterCtx,'Geometry comparison canvas');
+  const rasterRenderer=new GpuRenderer(rasterCanvas);
   const fixed=stars(10);
-  paintAtlas(rasterCtx,320,240,aFrame,fixed,0,2,true,true,false);
-  const uncached=rasterCtx.getImageData(0,0,320,240).data;
-  paintAtlas(rasterCtx,320,240,aFrame,fixed,0,2,true,true,true);
-  const cached=rasterCtx.getImageData(0,0,320,240).data;
+  rasterRenderer.atlas(aFrame,fixed,0,2,true,true,false);
+  const uncached=rasterRenderer.readPixels();
+  rasterRenderer.atlas(aFrame,fixed,0,2,true,true,true);
+  const cached=rasterRenderer.readPixels();
   assert(uncached.every((v,i)=>v===cached[i]),'Cached geometry is pixel-equivalent');
+  rasterRenderer.dispose();
+  await until(()=>element<HTMLCanvasElement>('atlas-canvas').dataset.renderer==='webgl2');
   const report=await renderExperiments(liveIntervals);
   assert(report.rows.length===12,'Complete performance matrix');
   element<HTMLButtonElement>('grid-toggle').click();
@@ -139,19 +142,19 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(snapshot === 'button:Primary:false|button:Secondary:false|button:Disabled:true|input:text:false:false|input:text:true:false|input:password:false:true|status:Neutral|status:Success|status:Warning|status:Error', 'UI Kit semantic snapshot mismatch');
   const canvas = document.createElement('canvas');
   canvas.width = 64; canvas.height = 64;
-  const ctx = canvas.getContext('2d', { alpha: false });
-  assert(ctx, 'Canvas 2D available');
+  const renderer=new GpuRenderer(canvas);
   const field = stars(10);
-  paint(ctx, 64, 64, field, 0);
-  const a = ctx.getImageData(0, 0, 64, 64).data;
-  paint(ctx, 64, 64, field, 0);
-  const b = ctx.getImageData(0, 0, 64, 64).data;
+  renderer.background(field,0);
+  const a=renderer.readPixels();
+  renderer.background(field,0);
+  const b=renderer.readPixels();
   assert(a.every((v, i) => v === b[i]), 'Fixed-time pixel snapshot reproducibility');
   let occupied = 0;
   const [red,green,blue]=[1,3,5].map(i=>parseInt(SPACE_BACKGROUND.slice(i,i+2),16));
   for (let i = 0; i < a.length; i += 4) if (a[i] !== red || a[i+1] !== green || a[i+2] !== blue) occupied++;
   assert(occupied >= 10 && occupied <= 16, 'Fine pixel raster footprint');
-  assert(ctx.imageSmoothingEnabled === false, 'Pixel smoothing disabled');
+  assert(renderer.gl.getContextAttributes()?.antialias===false,'Fine point raster without MSAA');
+  renderer.dispose();
   let rejected = false;
   try { await confirmSmoke('invalid'); } catch { rejected = true; }
   assert(rejected, 'Invalid native receipt must be rejected');

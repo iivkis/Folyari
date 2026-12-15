@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stars, rasterSize, paint } from '../src/lib/graphics/starfield.ts';
+import { stars, rasterSize } from '../src/lib/graphics/starfield.ts';
 
 test('seeded points remain normalized and deterministic', () => {
   const a = stars(900);
@@ -21,21 +21,3 @@ test('DPI scaling and backing-store limits', () => {
   assert.deepEqual(rasterSize(1280,720,NaN), [0,0]);
 });
 
-test('fixed-time point raster uses integer 1/2-pixel primitives', () => {
-  /** @type {[string, number, number, number, number][]} */
-  const calls = [];
-  const ctx = { fillStyle: '', imageSmoothingEnabled: true, fillRect(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) { calls.push([this.fillStyle, x, y, w, h]); } };
-  const field = stars(10);
-  paint(ctx, 64,64,field,0);
-  assert.equal(calls.length, 11);
-  assert.equal(ctx.imageSmoothingEnabled, false);
-  assert.deepEqual(calls[0], ['#030615',0,0,64,64]);
-  assert.ok(calls.slice(1).every(([,x,y,w,h]) => Number.isInteger(x) && Number.isInteger(y) && w === h && (w === 1 || w === 2)));
-  const snapshot = structuredClone(calls);
-  calls.length = 0;
-  paint(ctx,64,64,field,0);
-  assert.deepEqual(calls,snapshot);
-  calls.length = 0;
-  paint(ctx,64,64,field,4);
-  assert.notDeepEqual(calls,snapshot);
-});

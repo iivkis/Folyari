@@ -187,7 +187,7 @@ def run(session):
         wait(lambda: session.text("#pause-toggle") == "Resume", "local pause")
         session.click("#body-2")
         wait(lambda: session.text("#selected-body") == "Hano-Folyari", "object button")
-        wait(lambda: session.js("return document.querySelector('#atlas-canvas').width > 0"), "drawn canvas")
+        wait(lambda: session.js("return document.querySelector('#atlas-canvas').dataset.renderer === 'webgl2'"), "drawn canvas")
         g = view_geometry(session)
         check_raster(g)
         session.screenshot("02-atlas")

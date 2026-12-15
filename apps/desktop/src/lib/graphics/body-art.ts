@@ -1,6 +1,6 @@
 /** Procedural presentation-only sphere art. No orbital, climate or physical simulation here.
  * Texture geography, rotation, colors and halo strength are illustrative.
- * Work and memory are bounded: at most four endpoint sprites and one blend surface per body/context.
+ * Work and memory are bounded: at most four endpoint textures per body in the GPU renderer.
  */
 export type Appearance = 'fol' | 'yari' | 'hano';
 type RGB = readonly [number, number, number];
@@ -114,45 +114,4 @@ export function textureSamples(seconds:number,sector:number,large:boolean,appear
     {phase:phase+step,sector:direction,weight:t*(1-u)},
     {phase,sector:(direction+1)%32,weight:(1-t)*u},
     {phase:phase+step,sector:(direction+1)%32,weight:t*u}].filter(s=>s.weight>0);
-}
-interface SpriteCache { size:number; endpoints:Map<string,HTMLCanvasElement>; mixed:HTMLCanvasElement; }
-const cache=new WeakMap<CanvasRenderingContext2D,Map<Appearance,SpriteCache>>();
-function makeCanvas(ctx:CanvasRenderingContext2D,size:number){
-  const canvas=ctx.canvas.ownerDocument.createElement('canvas');canvas.width=size;canvas.height=size;return canvas;
-}
-export function paintBody(ctx:CanvasRenderingContext2D,appearance:Appearance,x:number,y:number,r:number,seconds:number,sector:number):void {
-  const spec=spriteSpec(r,appearance),samples=textureSamples(seconds,sector,spec.size>256,appearance);
-  let sprites=cache.get(ctx);
-  if(!sprites){sprites=new Map();cache.set(ctx,sprites);}
-  let sprite=sprites.get(appearance);
-  if(!sprite||sprite.size!==spec.size){sprite={size:spec.size,endpoints:new Map(),mixed:makeCanvas(ctx,spec.size)};sprites.set(appearance,sprite);}
-  const key=(s:{phase:number;sector:number})=>s.phase+':'+s.sector;
-  const keep=new Set(samples.map(key));
-  for(const k of sprite.endpoints.keys())if(!keep.has(k))sprite.endpoints.delete(k);
-  for(const sample of samples){
-    const k=key(sample);
-    if(sprite.endpoints.has(k))continue;
-    const canvas=makeCanvas(ctx,spec.size),raster=canvas.getContext('2d');
-    if(!raster)return;
-    const image=raster.createImageData(spec.size,spec.size);
-    image.data.set(bodyPixels(appearance,spec,sample.phase,sample.sector));
-    raster.putImageData(image,0,0);sprite.endpoints.set(k,canvas);
-  }
-  let source=sprite.endpoints.get(key(samples[0]))!;
-  if(samples.length>1){
-    const raster=sprite.mixed.getContext('2d');
-    if(!raster)return;
-    raster.clearRect(0,0,spec.size,spec.size);
-    // Add premultiplied weighted RGBA, then composite once onto the scene.
-    raster.globalCompositeOperation='lighter';
-    for(const sample of samples){raster.globalAlpha=sample.weight;raster.drawImage(sprite.endpoints.get(key(sample))!,0,0);}
-    raster.globalAlpha=1;raster.globalCompositeOperation='source-over';source=sprite.mixed;
-  }
-  const span=Math.max(3,r*spec.extent*2);
-  // At native raster size, low-quality interpolation affects only fractional pixel edges.
-  // Very large sprites retain nearest-neighbor LOD rather than blurring enlarged texels.
-  ctx.imageSmoothingEnabled=span<=spec.size*1.25;
-  ctx.imageSmoothingQuality='low';
-  ctx.drawImage(source,x-span/2,y-span/2,span,span);
-  ctx.imageSmoothingEnabled=false;
 }

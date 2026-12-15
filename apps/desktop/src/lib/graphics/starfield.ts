@@ -14,16 +14,3 @@ export function rasterSize(width: number, height: number, dpr: number): [number,
   return [Math.max(1, Math.floor(width * scale)), Math.max(1, Math.floor(height * scale))];
 }
 
-export function paint(ctx: Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'imageSmoothingEnabled'>, width: number, height: number, field: Star[], seconds: number): void {
-  ctx.fillStyle = SPACE_BACKGROUND;
-  ctx.fillRect(0, 0, width, height);
-  ctx.imageSmoothingEnabled = false;
-  for (const star of field) {
-    const x = Math.floor(star.x * width);
-    const y = Math.floor(star.y * height);
-    const intensity = Math.round(65 + (star.bright ? 105 : 28) * (0.65 + 0.35 * Math.cos(seconds * 0.65 + star.phase * Math.PI * 2)));
-    ctx.fillStyle = 'rgb(' + intensity + ',' + (intensity + 12) + ',' + (intensity + 26) + ')';
-    const size = star.bright ? 2 : 1;
-    ctx.fillRect(x, y, size, size);
-  }
-}

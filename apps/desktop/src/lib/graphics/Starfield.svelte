@@ -1,20 +1,20 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { stars, rasterSize, paint } from './starfield';
+  import { stars, rasterSize } from './starfield';
+  import { mountGpu } from './gpu';
   let canvas: HTMLCanvasElement;
   onMount(() => {
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) return;
+    const surface=mountGpu(canvas,message=>{canvas.dataset.renderer=message?'unavailable':'webgl2';});
     const field = stars(900);
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     const start = performance.now();
     function draw(now: number) {
       const [width, height] = rasterSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
-      if (width && height && ctx) {
+      if (width && height && surface.renderer) {
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
-        paint(ctx, width, height, field, motion.matches ? 0 : (now - start) / 1000);
+        surface.renderer.background(field, motion.matches ? 0 : (now - start) / 1000);
       }
     }
     function animate(now: number) {
@@ -39,6 +39,7 @@
       motion.removeEventListener('change', refresh);
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('resize', refresh);
+      surface.dispose();
     };
   });
 </script>

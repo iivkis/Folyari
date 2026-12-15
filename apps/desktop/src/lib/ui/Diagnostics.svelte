@@ -2,8 +2,8 @@
   import Button from './Button.svelte';
   import DataTable from './DataTable.svelte';
   import type { Stats } from '../graphics/metrics';
-  let { scene,interval,prepare,render,ipc,update,projection,snapshotInterval,snapshotAge,longFrame,presentationDelay,width,height,bufferWidth,bufferHeight,dpr,objects,zoom,close }:{
-    scene:string;interval:Stats|null;prepare:Stats|null;render:Stats|null;ipc:Stats|null;update:Stats|null;projection:Stats|null;snapshotInterval:Stats|null;snapshotAge:Stats|null;longFrame:Stats|null;presentationDelay:number;
+  let { scene,adapter,interval,prepare,render,ipc,update,projection,snapshotInterval,snapshotAge,longFrame,presentationDelay,width,height,bufferWidth,bufferHeight,dpr,objects,zoom,close }:{
+    scene:string;adapter:string;interval:Stats|null;prepare:Stats|null;render:Stats|null;ipc:Stats|null;update:Stats|null;projection:Stats|null;snapshotInterval:Stats|null;snapshotAge:Stats|null;longFrame:Stats|null;presentationDelay:number;
     width:number;height:number;bufferWidth:number;bufferHeight:number;dpr:number;objects:number|null;zoom:number|null;close:()=>void;
   }=$props();
   function ms(s:Stats|null){return s===null?'N/A':s.mean.toFixed(2)+' / '+s.p95.toFixed(2)+' ms';}
@@ -15,7 +15,7 @@
     {key:'FPS (RAF)',value:interval&&interval.mean>0?(1000/interval.mean).toFixed(1):'N/A'},
     {key:'Frame interval',value:ms(interval)},
     {key:'JS prepare',value:ms(prepare)},
-    {key:'Canvas submit',value:ms(render)},
+    {key:'WebGL submit',value:ms(render)},
     {key:'IPC round trip',value:ms(ipc)},
     {key:'Snapshot rate',value:snapshotInterval&&snapshotInterval.mean>0?(1000/snapshotInterval.mean).toFixed(1)+' Hz':'N/A'},
     {key:'Snapshot interval',value:ms(snapshotInterval)},
@@ -27,7 +27,8 @@
     {key:'Viewport (CSS)',value:width+' × '+height},
     {key:'Raster / DPR',value:bufferWidth+' × '+bufferHeight+' / '+dpr.toFixed(2)},
     {key:'Objects / zoom',value:(objects??'N/A')+' / '+(zoom===null?'N/A':zoom.toFixed(2)+'×')},
-    {key:'Renderer',value:'Canvas 2D'}
+    {key:'Renderer',value:'WebGL 2'},
+    {key:'Reported adapter',value:adapter}
   ]}/>
   <p>Mean / p95 · up to 120 samples. Submit is not GPU/compositor time. Long intervals are not measured dropped frames. 60 FPS reference, not a cap.</p>
 </section>
