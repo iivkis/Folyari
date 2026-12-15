@@ -142,7 +142,7 @@
         <h2 class="section-label" id="objects-heading">SYSTEM OBJECTS</h2>
         <div class="objects">
           {#each (frame?.bodies??[]).slice().sort((a,b)=>a.id-b.id) as item (item.id)}
-            <Button id={'body-'+item.id} variant="secondary" aria-pressed={item.id===selected} onclick={()=>selected=item.id} onfocus={()=>selected=item.id}><span class="object-symbol" class:planet={item.id===2} aria-hidden="true"></span><span class="object-name">{item.name}</span><span class="object-type">{item.kind}</span></Button>
+            <Button id={'body-'+item.id} variant="secondary" aria-pressed={item.id===selected} onclick={()=>selected=item.id} onfocus={()=>selected=item.id}><span class="object-symbol" class:planet={item.id===2} class:dwarf={item.id===1} aria-hidden="true"></span><span class="object-name">{item.name}</span><span class="object-type">{item.kind}</span></Button>
           {/each}
         </div>
       </section>
@@ -201,7 +201,8 @@
   .block{min-width:0;border-bottom:1px solid var(--border-strong);}
   .block>.section-label{border-bottom:1px solid var(--border-subtle);}
   .objects{display:grid;min-width:0;}
-  .object-symbol{width:8px;height:8px;background:#d9bb84;flex:none;}
+  .object-symbol{width:8px;height:8px;background:#d3e8ff;flex:none;}
+  .object-symbol.dwarf{background:#f08a58;}
   .object-symbol.planet{background:#86bdcf;}
   .object-name{flex:1;min-width:0;text-align:left;}
   .object-type{color:var(--text-secondary);font:11px var(--font-data);text-transform:uppercase;}

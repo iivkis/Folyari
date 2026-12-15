@@ -31,6 +31,10 @@ function enter(id: string, value: string) {
 export async function smokeLogin(version: string, showFixture: () => void): Promise<void> {
   await until(() => !element<HTMLButtonElement>('login-submit').disabled);
   assert(!await sessionActive(), 'Initial session must be empty');
+  const theme=getComputedStyle(document.documentElement);
+  assert(theme.getPropertyValue('--accent').trim()==='#ff9a5c','Warm UI accent');
+  assert(theme.getPropertyValue('--surface-panel').trim()==='#16222f','Steel-blue UI panel');
+  assert(getComputedStyle(element<HTMLButtonElement>('login-submit')).backgroundColor==='rgb(255, 154, 92)','Primary button uses theme');
   const operator = element<HTMLInputElement>('operator');
   const key = element<HTMLInputElement>('access-key');
   assert(key.type === 'password', 'Key must be masked');

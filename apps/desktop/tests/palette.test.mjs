@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const css=readFileSync(new URL('../src/lib/ui/tokens.css',import.meta.url),'utf8');
+/** @param {string} name */
+function color(name){
+  const match=css.match(new RegExp('--'+name+':\\s*(#[0-9a-f]{6});','i'));
+  assert.ok(match,'Missing color '+name);
+  return match[1];
+}
+/** @param {string} hex */
+function luminance(hex){
+  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+    .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+}
+test('steel-blue and warm accents maintain readable token contrast',()=>{
+  const pairs=[["on-accent","accent"],["on-accent","accent-hover"],["text-primary","surface-panel"],["text-secondary","surface-header"],["text-muted","surface-panel"],["text-muted","surface-header"],["accent","surface-selected"],["accent","surface-header"],["danger","surface-panel"],["success","surface-header"]];
+  for(const [foreground,background] of pairs){
+    const a=luminance(color(foreground)),b=luminance(color(background));
+    const ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    assert.ok(ratio>=4.5,foreground+' / '+background+': '+ratio.toFixed(2));
+  }
+  assert.equal(color('surface-panel'),'#16222f');
+  assert.equal(color('accent'),'#ff9a5c');
+  assert.equal(color('danger'),'#ff8b79');
+});

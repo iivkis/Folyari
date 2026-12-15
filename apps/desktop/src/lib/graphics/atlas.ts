@@ -26,6 +26,16 @@ export function line(ctx:Pick<CanvasRenderingContext2D,'fillRect'>,a:Point,b:Poi
   for(;;){ctx.fillRect(x,y,1,1);if(x===ex&&y===ey)break;
     const e=2*error;if(e>=dy){error+=dy;x+=sx;}if(e<=dx){error+=dx;y+=sy;}}
 }
+// Map selection belongs to the UI palette; the body art keeps its own colors.
+const selectionColors = new WeakMap<CanvasRenderingContext2D,string>();
+function selectionColor(ctx:CanvasRenderingContext2D):string {
+  const cached=selectionColors.get(ctx);
+  if(cached)return cached;
+  const doc=ctx.canvas.ownerDocument;
+  const color=doc.defaultView?.getComputedStyle(doc.documentElement).getPropertyValue('--accent').trim() || '#ff9a5c';
+  selectionColors.set(ctx,color);
+  return color;
+}
 export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:Frame,field:Star[],seconds:number,selected:number,grid:boolean,orbits:boolean){
   paint(ctx,w,h,field,seconds);
   const sx=w/frame.width,sy=h/frame.height,scale=Math.min(sx,sy);
@@ -44,7 +54,7 @@ export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:
   const b=frame.bodies.find(b=>b.id===selected);
   if(b){
     const [x,y]=point(b.screen),r=b.screenRadius*scale+6*scale;
-    ctx.fillStyle='#9cdee5';
+    ctx.fillStyle=selectionColor(ctx);
     for(const [a,z] of [[[x-r,y-r],[x-r+6*scale,y-r]],[[x-r,y-r],[x-r,y-r+6*scale]],[[x+r,y+r],[x+r-6*scale,y+r]],[[x+r,y+r],[x+r,y+r-6*scale]]] as [Point,Point][])line(ctx,a,z,w,h);
   }
   // Non-pixelated text, clipped to viewport and checked for label collisions.
