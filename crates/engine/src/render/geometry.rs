@@ -76,7 +76,7 @@ impl Viewport {
                 if start > end { return None; }
             }
         }
-        let at = |t| Point::new((a.x + t * dx).clamp(self.left, self.right),
+        let at = |t: f64| Point::new((a.x + t * dx).clamp(self.left, self.right),
             (a.y + t * dy).clamp(self.bottom, self.top));
         Some((at(start), at(end)))
     }
