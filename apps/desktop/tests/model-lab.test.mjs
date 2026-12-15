@@ -10,7 +10,7 @@ test('projected-size LOD thresholds have hysteresis and tolerate invalid values'
 });
 test('original pixel material is deterministic and bounded',()=>{
   const a=panelPixels();assert.equal(a.length,128*128*4);
-  assert.deepEqual(a,panelPixels());assert.notEqual(a[0],a[4]);
+  assert.deepEqual(a,panelPixels());assert.notEqual(a[0],a[(128+1)*4]); // seam versus inner panel edge
   assert.throws(()=>panelPixels(1024));assert.throws(()=>panelPixels(15));
   assert.ok(a.every((v,i)=>i%4!==3||v===255));
 });
