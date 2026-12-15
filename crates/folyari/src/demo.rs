@@ -42,7 +42,7 @@ impl Scene for Details {
 
     fn render(&self, screen: &mut Screen<'_, '_>) {
         let (width, height) = screen.size();
-        let status = self.last_resize.map_or_else(String::new, |(w,h)| format!("\nRESIZE {w}x{h}"));
+        let status = self.last_resize.map_or_else(String::new, |(w,h)| format!("\nRESIZE={w}x{h}"));
         screen.text(&format!("FOLYARI\nDETAILS\nWindow {width}x{height}\nEsc - Home{status}"));
     }
 }

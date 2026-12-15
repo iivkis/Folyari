@@ -71,7 +71,7 @@ class TerminalLifecycle(unittest.TestCase):
                     while read_available(0):
                         pass
                     break
-            self.assertIsNotNone(process.poll(), "application did not terminate")
+            self.assertIsNotNone(process.poll(), f"application did not terminate at step {step}/{len(actions)}; output tail: {bytes(output[-1800:])!r}")
             self.assertEqual(step, len(actions), f"input scenario stopped at step {step}")
             self.assertEqual(termios.tcgetattr(slave), before, "terminal modes not restored")
             if not fail_output:
@@ -98,11 +98,11 @@ class TerminalLifecycle(unittest.TestCase):
             (b"DETAILS", b"\x1b"),
             (b"HOME", b"\x1b[<0;2;2M"),
             (b"DETAILS", (42, 12)),
-            (b"RESIZE 42x12", b"\x1b"),
+            (b"RESIZE=42x12", b"\x1b"),
             (b"HOME", b"\x1b"),
         ))
         self.assertEqual(code, 0)
-        self.assertIn(b"RESIZE 42x12", output)
+        self.assertIn(b"RESIZE=42x12", output)
 
     def test_update_error(self):
         code, output = self.exercise([PROBE, "error"])
