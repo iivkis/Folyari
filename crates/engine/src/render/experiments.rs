@@ -27,9 +27,8 @@ fn fixture(view: Viewport, marker: Marker, count: usize, frame: usize) -> Canvas
     canvas.push(lines);
     let mut bodies = Layer::default();
     let offset = (frame as f64 * 0.025).sin() * 0.4;
-    let disk = (-6..=6).flat_map(|x| (-6..=6).filter_map(move |y| {
-        (x*x + y*y <= 36).then(|| Point::new(offset + f64::from(x)*0.012, f64::from(y)*0.012))
-    })).collect();
+    let disk = (-6..=6).flat_map(|x| (-6..=6).filter(move |&y| x*x + y*y <= 36)
+        .map(move |y| Point::new(offset + f64::from(x)*0.012, f64::from(y)*0.012))).collect();
     bodies.push(Primitive::Points { points: disk, color: Color::Yellow });
     bodies.push(Primitive::Label { position: Point::new(offset + 0.1, 0.0), text: "BODY".into() });
     canvas.push(bodies);
