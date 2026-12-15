@@ -1,4 +1,4 @@
-"""Report actual locked npm advisories; generate a non-forced candidate only in a temp dir."""
+"""Report actual locked npm advisories; generate an explicit advisory-driven upgrade candidate only in a temp dir."""
 import hashlib
 import json
 from pathlib import Path
@@ -12,8 +12,9 @@ if result.returncode:
     with tempfile.TemporaryDirectory() as directory:
         for name in ("package.json", "package-lock.json"):
             shutil.copyfile(name, Path(directory) / name)
-        subprocess.run(["npm", "audit", "fix", "--package-lock-only", "--ignore-scripts", "--json"],
-                       cwd=directory, check=False)
+        subprocess.run(["npm", "install", "--package-lock-only", "--ignore-scripts", "--save-dev", "--save-exact", "@sveltejs/kit@3.5.3", "@sveltejs/adapter-static@4.0.1", "--json"],
+                       cwd=directory, check=True)
+        subprocess.run(["npm", "audit", "--package-lock-only", "--json"], cwd=directory, check=False)
         for tag, name in (("MANIFEST", "package.json"), ("NPM", "package-lock.json")):
             content = (Path(directory) / name).read_text(encoding="utf-8")
             print(f"REPAIR_BEGIN {tag} {len(content)} {hashlib.sha256(content.encode()).hexdigest()}")

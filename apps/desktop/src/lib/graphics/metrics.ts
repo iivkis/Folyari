@@ -7,7 +7,8 @@ export function summarize(values:readonly number[]):Stats|null {
 }
 export class Samples {
   private values:number[]=[];
-  constructor(private readonly capacity=120){}
+  private readonly capacity:number;
+  constructor(capacity=120){this.capacity=Math.max(1,Math.floor(capacity));}
   add(ms:number){
     if(!Number.isFinite(ms)||ms<0)return;
     this.values.push(ms);
