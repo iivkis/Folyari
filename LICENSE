@@ -1,0 +1,130 @@
+FOLYARI Source Available License (FSAL)
+Version 1.0
+
+Copyright (c) 2026 iivkis (https://github.com/iivkis)
+All rights reserved except as expressly granted below.
+
+1. Scope and definitions
+
+"Licensor" means the copyright holder or holders of the original FOLYARI
+material made available under this License. The GitHub account iivkis
+identifies the project owner for this publication, to the extent of the
+rights held by that owner.
+
+"Software" means the original FOLYARI source code, object code,
+documentation, and other copyrightable project material expressly
+distributed under this License, including modified versions thereof.
+Third-party material subject to separate license terms is excluded.
+
+"Official Network" means the FOLYARI game world, services, and blockchain
+deployments designated or expressly authorized by the Licensor.
+
+"Development Environment" means an isolated, non-production environment
+used solely for study, development, security research, automated testing,
+or preparing contributions to the official project. It is not a service
+offered to players or the public as an independently operated game world.
+
+2. Limited license grant
+
+Subject to this License, the Licensor grants you a non-exclusive,
+worldwide, royalty-free license, under the intellectual property rights
+that the Licensor is entitled to license, to:
+
+(a) access, read, and study the Software;
+(b) copy, compile, modify, and execute the Software solely in a
+    Development Environment, including automated CI;
+(c) perform security and technical audits of the Software in an
+    authorized or isolated environment;
+(d) prepare and submit contributions to the official project;
+(e) create and maintain source-code forks through GitHub as permitted
+    by the applicable GitHub Terms of Service, including forks for
+    development and contribution; and
+(f) compile and use the client software to participate in the Official
+    Network, subject to any applicable service terms.
+
+These permissions do not authorize deployment of a separate operational
+game world. Development and testing may be collaborative, but must not
+be used as a pretext to provide an independent game service.
+
+3. Reserved rights and restrictions
+
+Except as expressly permitted by Section 2, required by applicable law,
+or separately authorized in writing by the Licensor, no license is
+granted to reproduce, modify, distribute, sublicense, or exploit the
+Software.
+
+In particular, you may not:
+
+(a) use, deploy, host, or operate the Software or a derivative of it
+    as an independent or alternative FOLYARI game server, persistent
+    game world, network, or game service, whether public or private,
+    commercial or non-commercial;
+(b) deploy the Software or a derivative of it on a separate blockchain,
+    or under alternative blockchain programs, to provide an independent
+    operational game world;
+(c) use the Software or a derivative of it to provide a competing game
+    service, or distribute it for any purpose prohibited by this License;
+(d) sell, rent, sublicense, or otherwise distribute copies of the Software
+    outside the express permissions of this License;
+(e) remove or falsify applicable copyright or license notices.
+
+The Development Environment exception in Section 2 remains applicable.
+Separate written authorization may be requested through the official
+project repository at https://github.com/iivkis/Folyari.
+
+4. Notices, contributions, and third-party material
+
+Permitted copies and modifications must retain applicable copyright
+notices and this License. Modified copies must not be represented as
+official FOLYARI releases unless authorized by the Licensor.
+
+By submitting a contribution to the official project, you represent that
+you are entitled to submit it and license it under the terms applicable
+to the repository, unless expressly agreed otherwise. Submission does
+not by itself assign copyright. Any additional rights needed by the
+project owner must be obtained separately.
+
+Third-party components remain subject to their own licenses. Nothing
+in this License limits rights granted independently by those licenses.
+No trademark rights or rights to represent an unofficial deployment
+as the Official Network are granted.
+
+5. Platform rights and mandatory law
+
+Nothing in this License restricts rights independently granted under
+applicable GitHub Terms of Service, including viewing and forking a
+public repository through GitHub's functionality, or rights that
+applicable law does not permit the Licensor to restrict.
+
+This License does not claim exclusive rights over unprotected ideas,
+principles, or independently developed implementations.
+
+6. Termination
+
+Permissions granted under this License terminate upon material breach.
+Upon termination, you must cease uses that depend on those permissions.
+Termination does not affect rights independently available under
+mandatory law, third-party licenses, or applicable platform terms.
+The Licensor may reinstate permissions in writing.
+
+7. Disclaimer and limitation of liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE IS
+PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, AND NON-INFRINGEMENT.
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSOR SHALL
+NOT BE LIABLE FOR DAMAGES ARISING FROM THE SOFTWARE OR ITS USE.
+NOTHING IN THIS LICENSE EXCLUDES OR LIMITS LIABILITY THAT CANNOT
+LAWFULLY BE EXCLUDED OR LIMITED.
+
+8. Severability
+
+If any provision of this License is held unenforceable, the remaining
+provisions shall continue to apply to the extent permitted by law.
+
+This is a source-available license, not an OSI-approved open-source
+license. All rights not expressly granted are reserved.
+
+Public Source. Reserved Rights. One Universe.
