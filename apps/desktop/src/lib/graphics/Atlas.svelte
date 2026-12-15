@@ -114,6 +114,12 @@
           else if(presentation){renderer.atlas(presentation,field,motion.matches?0:(now-start)/1000,selected,grid,orbits);labels=atlasLabels(presentation);labelViewport={width:presentation.width,height:presentation.height};displayed=presentation;}
           renders.add(performance.now()-drawStart);
           canvas.dataset.renderer='webgl2';adapter=renderer.adapter;
+          // Actual completed presentation state, consumed by diagnostics and screenshot evidence.
+          Object.assign(canvas.dataset,{scene:modelLab?'Model Lab':'Stellar Atlas',
+            lod:modelLab?labDetail:'',triangles:String(renderer.triangles),drawCalls:String(renderer.drawCalls),
+            textureCount:String(renderer.textureCount),adapter:renderer.adapter,
+            zoom:String(modelLab?labZoom:zoom),azimuth:String(modelLab?labAzimuth:azimuth),
+            elevation:String(modelLab?labElevation:elevation)});
           if(diagnostics&&now-lastPublish>=250){publishMetrics();drawCalls=renderer.drawCalls;triangles=renderer.triangles;textureCount=renderer.textureCount;lastPublish=now;}
         }
       }

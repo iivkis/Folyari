@@ -8,7 +8,7 @@ from ctypes import wintypes
 import json
 import math
 from pathlib import Path
-import struct
+from visual_evidence import Evidence
 import subprocess
 import sys
 import time
@@ -63,6 +63,7 @@ class Session:
         }}})
         self.path = "/session/" + result["sessionId"]
         print("WebDriver capabilities:", json.dumps(result["capabilities"], ensure_ascii=True))
+        self.evidence = Evidence(EVIDENCE, result["capabilities"])
 
     def call(self, method, path, body=None):
         return request(method, self.path + path, body)
@@ -95,11 +96,19 @@ class Session:
             ]}]})
 
     def screenshot(self, name):
+        state = self.js("""
+            const c=document.querySelector('#atlas-canvas'),d=c?.dataset;
+            return {viewportWidth:innerWidth,viewportHeight:innerHeight,dpr:devicePixelRatio,
+                rasterWidth:c?.width??null,rasterHeight:c?.height??null,
+                renderer:d?.renderer??null,scene:d?.scene??(document.querySelector('#login-form')?'Login':'Unknown'),
+                lod:d?.lod??null,triangles:d?.triangles?Number(d.triangles):null,
+                drawCalls:d?.drawCalls?Number(d.drawCalls):null,textureCount:d?.textureCount?Number(d.textureCount):null,
+                adapter:d?.adapter??null,zoom:d?.zoom?Number(d.zoom):null,
+                azimuth:d?.azimuth?Number(d.azimuth):null,elevation:d?.elevation?Number(d.elevation):null,
+                diagnostics:!!document.querySelector('#engine-diagnostics')};
+        """)
         data = base64.b64decode(self.call("GET", "/screenshot"), validate=True)
-        assert data[:8] == b"\x89PNG\r\n\x1a\n", "WebView screenshot is not PNG"
-        w, h = struct.unpack(">II", data[16:24])
-        assert w > 100 and h > 100, "WebView screenshot unexpectedly small"
-        (EVIDENCE / (name + ".png")).write_bytes(data)
+        self.evidence.add(name, data, state)
 
     def close(self):
         try:
@@ -162,6 +171,65 @@ def check_raster(g):
     assert g["scroll"] <= g["iw"] + 1, "Horizontal overflow"
     assert g["inspectorScroll"] <= g["inspectorWidth"] + 1, "Inspector horizontal overflow"
 
+def lab_state(session):
+    return session.js("""
+        const d=document.querySelector('#atlas-canvas')?.dataset;
+        return d?.renderer==='webgl2'&&d.scene==='Model Lab'&&d.lod?
+            {lod:d.lod,zoom:Number(d.zoom),azimuth:Number(d.azimuth),elevation:Number(d.elevation)}:null;
+    """)
+
+def lab_zoom(session, direction):
+    old = wait(lambda: lab_state(session), "rendered Model Lab state")
+    session.click('[aria-label="Zoom '+direction+'"]')
+    return wait(lambda: (v := lab_state(session)) and v["zoom"] != old["zoom"] and v,
+                "rendered model zoom "+direction)
+
+def capture_lab(session, hwnd):
+    wait(lambda: lab_state(session), "rendered Model Lab")
+    session.screenshot("05-model-lab")
+    # Start at the lowest mesh level, then increase through both thresholds.
+    state = lab_state(session)
+    for _ in range(16):
+        if state["lod"] == "LOW":
+            break
+        state = lab_zoom(session, "out")
+    assert state["lod"] == "LOW", "Could not reach low LOD"
+    session.screenshot("06-model-lab-low")
+    for level, name in (("MEDIUM","07-model-lab-medium"), ("HIGH","08-model-lab-high")):
+        for _ in range(16):
+            if state["lod"] == level:
+                break
+            state = lab_zoom(session, "in")
+        assert state["lod"] == level, "Could not reach "+level+" LOD"
+        session.screenshot(name)
+    old = state["azimuth"]
+    session.click('[aria-label="Rotate right"]')
+    session.click('[aria-label="Rotate right"]')
+    wait(lambda: (v := lab_state(session)) and v["azimuth"] == (old+30)%360 and v["lod"]=="HIGH",
+         "rotated high detail model")
+    session.screenshot("09-model-lab-rotated")
+    session.key("\ue033")
+    wait(lambda: session.element("#engine-diagnostics"), "Model Lab F3")
+    wait(lambda: session.js("return document.querySelector('#engine-diagnostics').textContent.includes('Model Lab')"), "Model Lab diagnostic state")
+    session.screenshot("11-model-lab-diagnostics")
+    session.key("\ue033")
+    wait(lambda: session.js("return !document.querySelector('#engine-diagnostics')"), "Model Lab F3 closed")
+    original = view_geometry(session)
+    rect = wintypes.RECT()
+    ctypes.windll.user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    assert ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect)), "Native window bounds"
+    try:
+        resize(hwnd, 680, 600)
+        wait(lambda: (v := view_geometry(session)) and v["iw"] < original["iw"], "narrow Model Lab")
+        time.sleep(.5)
+        check_raster(view_geometry(session))
+        session.screenshot("10-model-lab-narrow")
+    finally:
+        resize(hwnd, rect.right-rect.left, rect.bottom-rect.top)
+        wait(lambda: (v := view_geometry(session)) and v["iw"] == original["iw"] and v["ih"] == original["ih"], "restore original Model Lab viewport")
+    session.click("#model-lab-toggle")
+    wait(lambda: session.element("#body-2") and session.js("return document.querySelector('#atlas-canvas').dataset.scene === 'Stellar Atlas'"), "return to atlas")
+
 def run(session):
     hwnd, process = wait(window_process, "native application window")
     kernel = ctypes.windll.kernel32
@@ -180,6 +248,7 @@ def run(session):
         session.key("\ue007")  # Enter
         wait(lambda: "Access Denied" in session.text("#login-message"), "invalid login")
         assert session.js("return document.querySelector('#access-key').value") == ""
+        session.screenshot("01b-login-denied")
         session.type("#access-key", "demo")
         session.key("\ue007")
         wait(lambda: session.element("#body-2"), "Atlas after successful keyboard login")
@@ -193,9 +262,9 @@ def run(session):
         session.screenshot("02-atlas")
         session.click("#model-lab-toggle")
         wait(lambda: session.element("#model-lab-status") and session.js("return document.querySelector(\'#atlas-canvas\').dataset.renderer === \'webgl2\'"), "industrial model lab")
-        session.screenshot("05-model-lab")
-        session.click("#model-lab-toggle")
-        wait(lambda: session.element("#body-2") and session.js("return document.querySelector(\'#atlas-canvas\').dataset.renderer === \'webgl2\'"), "return to atlas")
+        capture_lab(session, hwnd)
+        g = view_geometry(session)
+        check_raster(g)
 
         # A true pointer click on a projected planet, calculated independently from
         # displayed world coordinates and the documented default camera.
@@ -236,6 +305,7 @@ def run(session):
         session.key("\ue00c")  # Escape: return to login
         wait(lambda: session.element("#login-form"), "Escape returns to Login")
         assert session.js("return document.querySelector('#operator').value === '' && document.querySelector('#access-key').value === ''")
+        session.screenshot("12-login-return")
         try:
             session.key("\ue00c")  # Escape: exit the actual native process
         except DriverError as error:
@@ -244,7 +314,8 @@ def run(session):
         assert kernel.WaitForSingleObject(process, 15000) == 0, "Application did not close"
         code = wintypes.DWORD()
         assert kernel.GetExitCodeProcess(process, ctypes.byref(code)) and code.value == 0, "Application did not exit normally"
-        print("External WebDriver: keyboard, mouse, native resize, diagnostics, session reset and normal exit passed.")
+        session.evidence.finish()
+        print("External WebDriver: keyboard, mouse, native resize, diagnostics, session reset, visual evidence and normal exit passed.")
     finally:
         kernel.CloseHandle(process)
 

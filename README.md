@@ -20,6 +20,10 @@ Development only on `dev`. The service branch `build/dev` is a fast-forward snap
 
 The Atlas toolbar opens an isolated, noncanonical industrial module study using the same Three.js renderer. It has a procedural modular platform, service housing, tanks, radiator and detail parts, a deterministic 128×128 steel-panel texture, warm/cool directional lights and an inclined orthographic camera. Zoom and rotate independently of the Atlas camera; the world model is not modified. Three mesh levels use projected physical-pixel diameter with hysteresis (80/64 and 220/180 px). The current thresholds, proportions, geometry budgets and materials are experimental. The lab is not a building system, a real resource model or a general GLB asset pipeline. CI tests geometry budgets, camera, textures, LOD, native raster output and a WebDriver screenshot.
 
+### Automated native visual evidence
+
+Windows CI runs the real bundled EXE through local Microsoft Edge WebDriver after compilation, even when native smoke fails, unless cancelled. It automatically captures Login (initial, denied, returned), Atlas, F3, narrow Atlas, Model Lab default/low/medium/high/rotated/narrow and Model Lab F3. The 13 required PNGs are checked for structure, CRC, dimensions, SHA-256, source commit, actual DPR, expected LOD and different triangle budgets; rotated and narrow views must differ in the relevant state. The manifest records rendered scene, adapter, zoom, camera angles, triangles, draw calls, textures, viewport and raster dimensions. The evidence artifact is uploaded on success or failure; partial runs are explicitly incomplete, and failure screenshots are preserved when possible. No user screenshots, new application permissions, network services or injected UI events. Actual runner DPR is recorded; this is not multi-monitor or physical HiDPI coverage, nor an automatic aesthetic approval.
+
 ### Development preview workflow
 
 - Develop and commit exclusively on `dev`; wait for its base CI to pass for the selected SHA.

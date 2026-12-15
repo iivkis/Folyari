@@ -43,6 +43,8 @@ jobs:
           cargo test -p engine -p folyari --locked
           cargo clippy -p engine -p folyari --all-targets --locked -- -D warnings
           python3 tests/dependency_contract.py
+          python3 -m py_compile tests/desktop_e2e.py tests/visual_evidence.py
+          python3 -m unittest discover -s tests -p test_visual_evidence.py
       - name: Static frontend validation
         working-directory: apps/desktop
         run: |

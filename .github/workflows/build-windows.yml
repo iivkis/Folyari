@@ -65,13 +65,19 @@ jobs:
           cargo test --workspace --locked --target x86_64-pc-windows-msvc
           cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-msvc -- -D warnings
       - name: Compile unoptimized desktop preview (reuse test dependencies)
+        id: compile
         run: cargo build -p folyari-desktop --locked --target x86_64-pc-windows-msvc
       - name: Native WebView IPC smoke
         shell: pwsh
         run: ./tests/desktop_smoke.ps1
       - name: External desktop E2E (Microsoft Edge WebDriver)
+        id: visual
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         shell: pwsh
         run: ./scripts/desktop_webdriver.ps1
+      - name: Verify native screenshot coverage and manifest
+        if: ${{ !cancelled() && steps.visual.outcome == 'success' }}
+        run: python tests/visual_evidence.py target/desktop-evidence
       - name: Upload desktop test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
