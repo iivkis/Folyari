@@ -1,4 +1,4 @@
-use ratatui::{Frame, widgets::canvas::{Canvas as Widget, Circle, Context, Line, Points}};
+use ratatui::{Frame, style::Style, text::Span, widgets::canvas::{Canvas as Widget, Circle, Context, Line, Points}};
 
 use super::{Color, Point, Viewport};
 use crate::ui::Rect;
@@ -79,7 +79,7 @@ impl Canvas {
             }
             Primitive::Label { position, text } => {
                 if view.contains(*position) {
-                    ctx.print(position.x, position.y, text.clone());
+                    ctx.print(position.x, position.y, Span::styled(text.clone(), Style::default().fg(Color::White).bg(Color::Black)));
                 }
             }
         }
@@ -121,6 +121,7 @@ mod tests {
         assert_eq!(buffer[(19, 4)].symbol(), "█");
         let row: String = (0..5).map(|x| buffer[(x, 9)].symbol()).collect();
         assert_eq!(row, "LABEL");
+        assert!((0..5).all(|x| buffer[(x, 9)].fg == Color::White && buffer[(x, 9)].bg == Color::Black));
         assert!((1..19).any(|x| (1..9).any(|y| buffer[(x, y)].fg == Color::White)));
         Ok(())
     }

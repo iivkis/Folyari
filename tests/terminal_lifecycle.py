@@ -3,6 +3,7 @@ import errno
 import fcntl
 import os
 import pty
+import re
 import select
 import signal
 import struct
@@ -157,8 +158,11 @@ class TerminalLifecycle(unittest.TestCase):
             (b"LOGIN", b"\x1b"),
         ))
         self.assertEqual(code, 0)
+        # SGR can split adjacent text without moving the cursor. Keep cursor
+        # movement commands so unrelated text fragments cannot be joined.
+        text = re.sub(rb"\x1b\[[0-9;]*m", b"", output)
         for label in (b"Fol", b"Yari", b"Hano-Folyari", b"Scene:Stellar", b"Objects:3", b"Marker:Braille"):
-            self.assertIn(label, output)
+            self.assertIn(label, text)
         self.assertTrue(any(0x2801 <= ord(ch) <= 0x28ff for ch in output.decode("utf-8", errors="replace")))
 
     def test_update_error(self):
