@@ -1,0 +1,48 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { stars, rasterSize, paint } from './starfield';
+  let canvas: HTMLCanvasElement;
+  onMount(() => {
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
+    const field = stars(900);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    const start = performance.now();
+    function draw(now: number) {
+      const [width, height] = rasterSize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
+      if (width && height && ctx) {
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        paint(ctx, width, height, field, motion.matches ? 0 : (now - start) / 1000);
+      }
+    }
+    function animate(now: number) {
+      frame = 0;
+      draw(now);
+      if (!motion.matches && !document.hidden) frame = requestAnimationFrame(animate);
+    }
+    function refresh() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      if (!document.hidden) animate(performance.now());
+    }
+    const observer = new ResizeObserver(refresh);
+    observer.observe(canvas);
+    motion.addEventListener('change', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('resize', refresh);
+    refresh();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+      motion.removeEventListener('change', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('resize', refresh);
+    };
+  });
+</script>
+<canvas bind:this={canvas} aria-hidden="true"></canvas>
+<style>
+  canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; z-index: var(--layer-background); image-rendering: pixelated; }
+</style>

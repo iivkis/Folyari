@@ -1,0 +1,31 @@
+/* FOLYARI UI Kit: semantic tokens, independent of game scenes. */
+:root {
+  color-scheme: dark;
+  --surface-canvas: #080d15;
+  --surface-panel: #111a26;
+  --surface-input: #0c131e;
+  --surface-hover: #1b2b3c;
+  --text-primary: #edf3fa;
+  --text-secondary: #a4b4c6;
+  --text-muted: #8294a8;
+  --border-subtle: #2a3a4d;
+  --border-focus: #96e5ec;
+  --accent: #9cdee5;
+  --accent-hover: #c4f2f4;
+  --on-accent: #092029;
+  --success: #9edab8;
+  --danger: #ffaaa8;
+  --font-ui: "Segoe UI", system-ui, sans-serif;
+  --font-data: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --radius-control: 7px; --radius-panel: 14px;
+  --shadow-panel: 0 16px 70px #0007;
+  --transition-fast: 140ms;
+  --layer-background: 0; --layer-content: 1;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-canvas); color: var(--text-primary); font-family: var(--font-ui); }
+button, input { font: inherit; }
+:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { :root { --transition-fast: 0ms; } }

@@ -1,11 +1,15 @@
 {
   "identifier": "main-local",
-  "description": "Only the local foundation IPC for the main window.",
+  "description": "Local session and foundation IPC for the main window.",
   "windows": [
     "main"
   ],
   "permissions": [
     "allow-foundation-status",
-    "allow-confirm-smoke"
+    "allow-confirm-smoke",
+    "allow-initialize-session",
+    "allow-end-session",
+    "allow-session-active",
+    "allow-close-app"
   ]
 }

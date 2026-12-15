@@ -34,6 +34,7 @@ def main():
     meta = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", TARGET],
         cwd=ROOT, encoding="utf-8"))
+    version = next(p["version"] for p in meta["packages"] if p["name"] == "folyari-desktop" and p["id"] in meta["workspace_members"])
     for p in meta["packages"]:
         if p["id"] in meta["workspace_members"]:
             continue
@@ -59,10 +60,10 @@ def main():
     (OUTPUT / "THIRD-PARTY.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
     (OUTPUT / "SHA256SUMS.txt").write_text(f"{hashlib.sha256(data).hexdigest()}  FOLYARI.exe\n", encoding="utf-8")
     (OUTPUT / "START-HERE.txt").write_text(
-        f"FOLYARI Desktop Foundation 0.1.1\nCommit: {os.environ.get('GITHUB_SHA', 'local')}\n"
+        f"FOLYARI Desktop {version}\nCommit: {os.environ.get('GITHUB_SHA', 'local')}\n"
         "Unsigned development preview for Windows x64; Microsoft Edge WebView2 Runtime required.\n"
         "Extract and open FOLYARI.exe. No Rust, Node or terminal needed.\n"
-        "This is the foundation screen, not Login or Stellar Atlas.\n"
+        "Login: Operator ID operator / Access Key demo. Esc returns or exits. The Atlas is a placeholder for the next milestone.\n"
         "See LICENSE and third-party notices. Not an official game release.\n", encoding="utf-8")
 
 if __name__ == "__main__":

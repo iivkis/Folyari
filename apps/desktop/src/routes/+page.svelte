@@ -1,66 +1,140 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { readFoundation, confirmSmoke, type FoundationStatus } from '$lib/ipc/foundation';
+  import { readFoundation, type FoundationStatus } from '$lib/ipc/foundation';
+  import { initializeSession, endSession, closeApp } from '$lib/ipc/session';
+  import { smokeLogin } from '$lib/ipc/login-smoke';
+  import Button from '$lib/ui/Button.svelte';
+  import Field from '$lib/ui/Field.svelte';
+  import Panel from '$lib/ui/Panel.svelte';
+  import Status from '$lib/ui/Status.svelte';
+  import Preview from '$lib/ui/Preview.svelte';
+  import Starfield from '$lib/graphics/Starfield.svelte';
 
-  let status = $state<FoundationStatus | null>(null);
+  let foundation = $state<FoundationStatus | null>(null);
+  let operator = $state('');
+  let key = $state('');
+  let busy = $state(false);
+  let session = $state(false);
+  let message = $state('');
+  let denied = $state(false);
   let failed = $state(false);
-  let receipt = $state<HTMLElement>();
+  let fixture = $state(false);
   let active = true;
 
   async function connect() {
     failed = false;
     try {
-      const result = await readFoundation();
+      const info = await readFoundation();
+      await endSession();
       if (!active) return;
-      status = result;
-      await tick();
-      if (result.smokeTest) {
-        let rejected = false;
-        try { await confirmSmoke('invalid'); } catch { rejected = true; }
-        const observed = receipt?.textContent?.trim();
-        if (!rejected || observed !== result.version) throw new Error('Native smoke contract failed');
-        await confirmSmoke(observed);
+      foundation = info;
+      if (info.smokeTest) {
+        await tick();
+        await smokeLogin(info.version, () => { fixture = true; });
       }
-    } catch {
-      if (active) failed = true;
+    } catch { if (active) failed = true; }
+  }
+  onMount(() => { void connect(); return () => { active = false; }; });
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy || !foundation || session || failed) return;
+    busy = true;
+    denied = false;
+    message = '';
+    try {
+      const granted = await initializeSession(operator, key);
+      denied = !granted;
+      message = granted ? 'Access Granted' : 'Access Denied';
+      session = granted;
+    } catch { denied = true; message = 'Native session unavailable'; }
+    finally {
+      key = '';
+      busy = false;
+      await tick();
+      if (denied) document.getElementById('access-key')?.focus();
+      else if (session) document.getElementById('end-session')?.focus();
     }
   }
-
-  onMount(() => {
-    void connect();
-    return () => { active = false; };
-  });
+  async function leave() {
+    if (busy) return;
+    busy = true;
+    try {
+      await endSession();
+      session = false; operator = ''; key = ''; denied = false; message = '';
+    } catch { message = 'Unable to end native session'; }
+    finally {
+      busy = false;
+      await tick();
+      if (!session) document.getElementById('operator')?.focus();
+    }
+  }
+  function keyboard(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.repeat || busy || fixture) return;
+    event.preventDefault();
+    if (session) void leave(); else void closeApp().catch(() => { failed = true; });
+  }
 </script>
 
-<svelte:head><title>FOLYARI | Desktop Foundation</title></svelte:head>
-
+<svelte:head><title>FOLYARI | Operator terminal</title></svelte:head>
+<svelte:window onkeydown={keyboard} />
 <main>
-  <section aria-labelledby="heading">
-    <p class="eyebrow">FOLYARI / DEVELOPMENT PREVIEW</p>
-    <h1 id="heading">Desktop foundation</h1>
-    <p class="description">Native Rust core. Local Svelte interface. The next visual engine starts here.</p>
-    <dl>
-      <div><dt>Native bridge</dt><dd role="status">{failed ? 'Unavailable' : status ? 'Connected' : 'Connecting…'}</dd></div>
-      <div><dt>Version</dt><dd bind:this={receipt}>{status?.version ?? '—'}</dd></div>
-      <div><dt>Runtime</dt><dd>Offline prototype</dd></div>
-    </dl>
-    {#if failed}<button onclick={connect}>Retry native connection</button>{/if}
-    <p class="note">Login, UI Kit and high-resolution pixel Atlas are subsequent milestones.</p>
-  </section>
+  <Starfield />
+  <header>
+    <div class="brand"><span class="mark" aria-hidden="true">F</span><span>FOLYARI</span></div>
+    <Status tone={foundation && !failed ? 'success' : failed ? 'error' : 'neutral'}>{failed ? 'Native link unavailable' : foundation ? 'Local link established' : 'Connecting'}</Status>
+  </header>
+  <div class="center">
+    {#if fixture}
+      <div class="card"><Preview /></div>
+    {:else if session}
+      <div class="card" id="atlas-stub">
+        <Panel labelledby="atlas-heading">
+          <p class="eyebrow">01 / SESSION ACTIVE</p>
+          <h1 id="atlas-heading">Stellar Atlas</h1>
+          <Status tone="success">Access Granted</Status>
+          <p class="description">Local demonstration session established. The spatial pixel renderer will be connected in the next milestone.</p>
+          {#if message && message !== 'Access Granted'}<p role="alert">{message}</p>{/if}
+          <Button id="end-session" variant="secondary" onclick={leave} disabled={busy}>End session</Button>
+        </Panel>
+      </div>
+    {:else}
+      <div class="card">
+        <Panel labelledby="login-heading">
+          <p class="eyebrow">01 / OPERATOR ACCESS</p>
+          <h1 id="login-heading">Initialize session</h1>
+          <p class="description">Connect to the local FOLYARI workstation.</p>
+          <form id="login-form" onsubmit={submit} autocomplete="off">
+            <Field id="operator" label="Operator ID" bind:value={operator} maxlength={64} autocomplete="off" disabled={busy} />
+            <Field id="access-key" label="Access Key" type="password" bind:value={key} maxlength={64} autocomplete="off" invalid={denied} disabled={busy} />
+            <div class="message" id="login-message" aria-live="polite">
+              {#if message}<Status tone={denied ? 'error' : 'success'}>{message}</Status>{/if}
+            </div>
+            <Button id="login-submit" type="submit" disabled={!foundation || busy || failed}>{busy ? 'Initializing…' : 'Initialize Session'}</Button>
+          </form>
+          {#if failed}<Button variant="secondary" onclick={connect}>Retry native connection</Button>{/if}
+          <p class="fixture-note">Offline technical preview · synthetic credentials</p>
+        </Panel>
+      </div>
+    {/if}
+  </div>
+  <footer><span>FOLYARI / DEVELOPMENT BUILD</span><span class="version">v{foundation?.version ?? '—'}</span><span>LOCAL ENVIRONMENT</span></footer>
 </main>
-
 <style>
-  :global(*) { box-sizing: border-box; }
-  :global(body) { margin: 0; color: #e7edf4; background: #0c1119; font-family: system-ui, sans-serif; }
-  main { min-height: 100vh; display: grid; place-items: center; padding: 32px; }
-  section { width: min(100%, 540px); padding: 36px; border: 1px solid #293648; border-radius: 12px; background: #141d29; }
-  .eyebrow { color: #82c8d4; font-size: 11px; font-weight: 650; letter-spacing: .14em; }
-  h1 { font-size: clamp(24px, 5vw, 36px); font-weight: 550; margin: 16px 0 8px; }
-  .description, .note { color: #aab8c9; line-height: 1.6; }
-  dl { margin: 28px 0; }
-  dl div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #293648; }
-  dt { color: #aab8c9; } dd { margin: 0; font-variant-numeric: tabular-nums; }
-  .note { font-size: 13px; }
-  button { background: #82c8d4; color: #101923; border: 0; padding: 12px 16px; border-radius: 6px; cursor: pointer; }
-  button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  main { position: relative; min-height: 100dvh; isolation: isolate; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+  header, footer, .center { position: relative; z-index: var(--layer-content); }
+  header, footer { padding: var(--space-4) var(--space-8); display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+  .brand { display: flex; align-items: center; gap: var(--space-3); letter-spacing: .16em; font-weight: 700; }
+  .mark { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--accent); letter-spacing: 0; }
+  .center { display: grid; place-items: center; padding: var(--space-6); }
+  .card { width: min(100%, 440px); }
+  .eyebrow { margin: 0 0 var(--space-3); font-family: var(--font-data); font-size: 11px; letter-spacing: .13em; color: var(--accent); }
+  h1 { font-size: clamp(25px, 4vw, 32px); line-height: 1.15; font-weight: 600; letter-spacing: -.025em; margin: 0 0 var(--space-3); }
+  .description { color: var(--text-secondary); line-height: 1.55; margin: 0 0 var(--space-6); font-size: 14px; }
+  form { display: grid; gap: var(--space-4); }
+  .message { min-height: 20px; margin-bottom: calc(-1 * var(--space-2)); }
+  .fixture-note { font-size: 12px; color: var(--text-muted); margin: var(--space-6) 0 0; }
+  footer { font-family: var(--font-data); color: var(--text-muted); font-size: 10px; letter-spacing: .06em; }
+  .version { color: var(--text-secondary); }
+  @media (max-width: 700px) { header, footer { padding-inline: var(--space-4); } footer { flex-wrap: wrap; } }
 </style>

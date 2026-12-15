@@ -12,7 +12,7 @@ The vision is a persistent shared universe without a prescribed final goal, wher
 
 The accepted TUI prototype v0.1.0 is historical: [source and final acceptance](https://github.com/iivkis/Folyari/tree/3e76fbf381a94ca89b108bf7302240340e847f53). The terminal renderer, runtime, dependencies and PTY CI have been removed from the active branch at the project owner's request. The independent camera mathematics, time, animation and noncanonical orbit fixture remain.
 
-The current milestone is Desktop Foundation v0.1.1, under automated acceptance. Rust engine → FOLYARI domain → Tauri host (dependency direction is host to domain to engine); Svelte 5/SvelteKit/TypeScript provides the bundled frontend. Only local foundation IPC is implemented. No Login, UI Kit, pixel renderer or Atlas in this initial desktop milestone.
+The current development milestone is UI Kit and Login v0.1.2. The v0.1.1 build snapshot is independently undergoing Windows acceptance in build/dev. Rust engine → FOLYARI domain → Tauri host (dependency direction is host to domain to engine); Svelte 5/SvelteKit/TypeScript provides the bundled frontend. The frontend implements the first FOLYARI UI Kit components (Button, Field, Panel, Status), a local test Login, and a deterministic animated high-density Canvas starfield. The Rust domain owns the in-memory session; no real authentication, credentials persistence, or networking. Operator ID: operator; Access Key: demo. Escape ends the session or closes Login. Stellar Atlas is still a placeholder; 3D world coordinates, oblique projection and depth-aware pixel rendering belong to v0.1.3.
 
 Development only on `dev`. The service branch `build/dev` is a fast-forward snapshot of a selected dev commit, not a second development branch. Windows x64 preview requires WebView2 Runtime. It is an unsigned development artifact, not an official release. No terminal, Node or Rust is needed to run it. The lightweight Desktop CI runs on dev pushes and PRs. Windows tests, Clippy, release compilation, native IPC smoke and packaging run separately on pushes to build/dev. The Windows workflow requires successful dev CI for the exact source SHA. The GUI uses static local assets; no server or blockchain. Future milestone v0.2.0 retains high-density 2D pixel art on Canvas with a modern UI Kit.
 
@@ -31,6 +31,7 @@ Rust 1.92.0, Windows MSVC, Node 24.12.0 with npm, Python 3 and WebView2. Cargo.l
 cd apps/desktop
 npm ci
 npm run check
+npm test
 npm run build
 cd ../..
 python scripts/desktop_icon.py
@@ -39,7 +40,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo build -p folyari-desktop --release --locked --target x86_64-pc-windows-msvc
 ```
 
-All official acceptance is automated in GitHub Actions. The native smoke launches the actual release executable, loads the Svelte bundle, exercises valid and invalid IPC receipts, and verifies the distinctive successful exit code. This is not a full desktop E2E suite or an offline-network isolation test. Those remain later acceptance work.
+All official acceptance is automated in GitHub Actions. The native smoke loads the actual release WebView, exercises valid/invalid synthetic login through the DOM and Rust IPC, session clearing, focus, a semantic UI component snapshot, fixed-time Canvas pixel invariants and invalid receipt rejection. The Node tests verify deterministic stars, DPI and backing-store bounds, and integer pixel drawing. The provisional palette and font stack are not final art direction. Full OS-level keyboard E2E, screenshot baselines and offline-network isolation remain later acceptance work.
 
 ### License
 

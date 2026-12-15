@@ -1,5 +1,6 @@
 //! Local technical demonstration model, independent of the desktop host.
 pub mod world;
+pub mod session;
 
 use engine::time::Clock;
 use std::time::Duration;
