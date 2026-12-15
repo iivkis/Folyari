@@ -1,5 +1,5 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
+  "extends": "$app/tsconfig",
   "compilerOptions": {
     "strict": true,
     "allowJs": true,
@@ -12,5 +12,13 @@
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "noEmit": true
-  }
+  },
+  "include": [
+    "src",
+    "tests",
+    "*"
+  ],
+  "exclude": [
+    "src/service-worker"
+  ]
 }
