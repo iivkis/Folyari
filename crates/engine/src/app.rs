@@ -44,10 +44,11 @@ pub fn run(
                 if !event::poll(remaining)? {
                     break;
                 }
-                if let Event::Key(key) = event::read()? {
-                    if key.code == KeyCode::Esc && key.kind != KeyEventKind::Release {
-                        return Ok(());
-                    }
+                if let Event::Key(key) = event::read()?
+                    && key.code == KeyCode::Esc
+                    && key.kind != KeyEventKind::Release
+                {
+                    return Ok(());
                 }
             }
         }
@@ -88,11 +89,7 @@ mod tests {
         let mut terminal = Terminal::new(TestBackend::new(32, 6))?;
         terminal.draw(|frame| render(frame, "Example", "Ready"))?;
         let buffer = terminal.backend().buffer();
-        let row = |y| {
-            (0..32)
-                .map(|x| buffer[(x, y)].symbol())
-                .collect::<String>()
-        };
+        let row = |y| (0..32).map(|x| buffer[(x, y)].symbol()).collect::<String>();
         assert_eq!(row(0).trim_end(), "Example");
         assert_eq!(row(2).trim_end(), "Ready");
         assert_eq!(row(4).trim_end(), "Esc - Exit");
