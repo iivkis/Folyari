@@ -24,7 +24,7 @@ try {
     foreach ($row in $data.rows) { if ($row.submit.count -ne 20 -or $row.uncachedSubmit.count -ne 20) { throw 'Incomplete renderer comparison' } }
     Write-Output ("LIVE RAF " + ($data.liveRaf | ConvertTo-Json -Compress))
     Write-Output "BUILD_PROFILE dev (opt-level=0, debug assertions enabled)"
-    if ($data.renderer -ne 'WebGL 2' -or !$data.adapter) { throw 'WebGL 2 renderer evidence missing' }
+    if ($data.renderer -ne 'Three.js / WebGL 2' -or !$data.adapter) { throw 'WebGL 2 renderer evidence missing' }
     Write-Output "RENDER_ENV $($data.userAgent) | $($data.renderer) | $($data.adapter)"
     foreach ($row in $data.rows) { Write-Output ("PERF " + ($row | ConvertTo-Json -Compress -Depth 5)) }
     Write-Output 'Native WebView/IPC, diagnostics and scoped offline smoke passed'

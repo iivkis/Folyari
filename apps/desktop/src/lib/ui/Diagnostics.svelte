@@ -2,8 +2,8 @@
   import Button from './Button.svelte';
   import DataTable from './DataTable.svelte';
   import type { Stats } from '../graphics/metrics';
-  let { scene,adapter,interval,prepare,render,ipc,update,projection,snapshotInterval,snapshotAge,longFrame,presentationDelay,width,height,bufferWidth,bufferHeight,dpr,objects,zoom,close }:{
-    scene:string;adapter:string;interval:Stats|null;prepare:Stats|null;render:Stats|null;ipc:Stats|null;update:Stats|null;projection:Stats|null;snapshotInterval:Stats|null;snapshotAge:Stats|null;longFrame:Stats|null;presentationDelay:number;
+  let { scene,adapter,drawCalls,triangles,textureCount,interval,prepare,render,ipc,update,projection,snapshotInterval,snapshotAge,longFrame,presentationDelay,width,height,bufferWidth,bufferHeight,dpr,objects,zoom,close }:{
+    scene:string;adapter:string;drawCalls:number;triangles:number;textureCount:number;interval:Stats|null;prepare:Stats|null;render:Stats|null;ipc:Stats|null;update:Stats|null;projection:Stats|null;snapshotInterval:Stats|null;snapshotAge:Stats|null;longFrame:Stats|null;presentationDelay:number;
     width:number;height:number;bufferWidth:number;bufferHeight:number;dpr:number;objects:number|null;zoom:number|null;close:()=>void;
   }=$props();
   function ms(s:Stats|null){return s===null?'N/A':s.mean.toFixed(2)+' / '+s.p95.toFixed(2)+' ms';}
@@ -27,7 +27,10 @@
     {key:'Viewport (CSS)',value:width+' × '+height},
     {key:'Raster / DPR',value:bufferWidth+' × '+bufferHeight+' / '+dpr.toFixed(2)},
     {key:'Objects / zoom',value:(objects??'N/A')+' / '+(zoom===null?'N/A':zoom.toFixed(2)+'×')},
-    {key:'Renderer',value:'WebGL 2'},
+    {key:'Renderer',value:'Three.js / WebGL 2'},
+    {key:'Draw calls',value:drawCalls.toString()},
+    {key:'Triangles',value:triangles.toString()},
+    {key:'Textures',value:textureCount.toString()},
     {key:'Reported adapter',value:adapter}
   ]}/>
   <p>Mean / p95 · up to 120 samples. Submit is not GPU/compositor time. Long intervals are not measured dropped frames. 60 FPS reference, not a cap.</p>

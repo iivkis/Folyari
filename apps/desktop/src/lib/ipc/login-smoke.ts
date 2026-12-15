@@ -5,6 +5,9 @@ import { readAtlas, controlAtlas } from './atlas';
 import { stars, SPACE_BACKGROUND } from '../graphics/starfield';
 import { renderExperiments } from '../graphics/benchmark';
 import { GpuRenderer,mountGpu } from '../graphics/gpu';
+import { modelFixtureGlb } from '../graphics/model-fixture';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Mesh } from 'three';
 import { bodyPixels,spriteSpec } from '../graphics/body-art';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -154,6 +157,14 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   for (let i = 0; i < a.length; i += 4) if (a[i] !== red || a[i+1] !== green || a[i+2] !== blue) occupied++;
   assert(occupied >= 10 && occupied <= 16, 'Fine pixel raster footprint');
   assert(renderer.gl.getContextAttributes()?.antialias===false,'Fine point raster without MSAA');
+  const model=await new GLTFLoader().parseAsync(modelFixtureGlb(),'');
+  let meshCount=0;
+  model.scene.traverse(object=>{if(object instanceof Mesh)meshCount++;});
+  assert(meshCount===1,'GLB mesh import');
+  renderer.renderModelProbe(model.scene);
+  const modelPixel=renderer.readPixels(32,32,1,1);
+  assert(modelPixel[0]>100&&modelPixel[0]>modelPixel[2],'GLB mesh rendered through Three.js');
+  model.scene.traverse(object=>{if(object instanceof Mesh){object.geometry.dispose();for(const material of Array.isArray(object.material)?object.material:[object.material])material.dispose();}});
   renderer.dispose();
   // Restore resources through the same lifecycle used by the live scene.
   const lifecycleCanvas=document.createElement('canvas');

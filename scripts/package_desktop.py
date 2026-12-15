@@ -56,6 +56,8 @@ def main():
             continue
         p = json.loads((source / "package.json").read_text(encoding="utf-8"))
         copied = notices(source, OUTPUT / "third-party" / "npm" / rel)
+        if p.get('name') == 'three':
+            assert p.get('license') == 'MIT' and copied != 'see upstream', 'Three.js MIT notice missing'
         rows.append(f"npm {p.get('name')} {p.get('version')} | {p.get('license', 'see upstream')} | {copied}")
     (OUTPUT / "THIRD-PARTY.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
     (OUTPUT / "SHA256SUMS.txt").write_text(f"{hashlib.sha256(data).hexdigest()}  FOLYARI.exe\n", encoding="utf-8")

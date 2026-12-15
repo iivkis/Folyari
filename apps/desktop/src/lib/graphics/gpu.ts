@@ -1,41 +1,44 @@
+import * as THREE from 'three';
 import type { Frame,Point } from '../ipc/atlas';
 import { SPACE_BACKGROUND,type Star } from './starfield.ts';
 import { bodyPixels,spriteSpec,textureSamples,lightSector,type Appearance } from './body-art.ts';
 
-const STAR_VERTEX=`#version 300 es
-layout(location=0) in vec4 a_star;
+const STAR_VERTEX=`in vec3 position;
+in float a_bright;
 uniform vec2 u_size;
 uniform float u_time;
 out vec3 v_color;
 void main(){
-  float s=1.0+a_star.w;
-  vec2 p=floor(a_star.xy*u_size)+vec2(s*.5);
+  float s=1.0+a_bright;
+  vec2 p=floor(position.xy*u_size)+vec2(s*.5);
   gl_Position=vec4(p.x/u_size.x*2.0-1.0,1.0-p.y/u_size.y*2.0,0.0,1.0);
   gl_PointSize=s;
-  float intensity=floor(65.0+mix(28.0,105.0,a_star.w)*(.65+.35*cos(u_time*.65+a_star.z*6.28318530718))+.5);
+  float intensity=floor(65.0+mix(28.0,105.0,a_bright)*(.65+.35*cos(u_time*.65+position.z*6.28318530718))+.5);
   v_color=(vec3(intensity)+vec3(0,12,26))/255.0;
 }`;
-const STAR_FRAGMENT=`#version 300 es
-precision highp float;
+const STAR_FRAGMENT=`precision highp float;
 in vec3 v_color;
 out vec4 outColor;
 void main(){outColor=vec4(v_color,1);}`;
-const LINE_VERTEX=`#version 300 es
-layout(location=0) in vec2 a_point;
+const LINE_VERTEX=`in vec3 position;
 uniform vec2 u_size;
-void main(){gl_Position=vec4(a_point.x/u_size.x*2.0-1.0,1.0-a_point.y/u_size.y*2.0,0,1);}`;
-const LINE_FRAGMENT=`#version 300 es
-precision highp float;
+void main(){gl_Position=vec4(position.x/u_size.x*2.0-1.0,1.0-position.y/u_size.y*2.0,0,1);}`;
+const LINE_FRAGMENT=`precision highp float;
 uniform vec3 u_color;
 out vec4 outColor;
 void main(){outColor=vec4(u_color,1);}`;
-const BODY_VERTEX=`#version 300 es
-layout(location=0) in vec2 a_uv;
-uniform vec2 u_size;
-uniform vec4 u_rect;
+const BODY_VERTEX=`
+in vec3 position;
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+uniform float u_extent;
+uniform bool u_halo;
 out vec2 v_uv;
-void main(){v_uv=a_uv;vec2 p=u_rect.xy+a_uv*u_rect.zw;gl_Position=vec4(p.x/u_size.x*2.0-1.0,1.0-p.y/u_size.y*2.0,0,1);}`;
-const BODY_FRAGMENT=`#version 300 es
+void main(){
+  v_uv=vec2(.5)+position.xy*vec2(.5,-.5)/(u_halo?1.0:u_extent);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1);
+}`;
+const BODY_FRAGMENT=`
 precision highp float;
 in vec2 v_uv;
 uniform sampler2D u_tex0;
@@ -43,176 +46,198 @@ uniform sampler2D u_tex1;
 uniform sampler2D u_tex2;
 uniform sampler2D u_tex3;
 uniform vec4 u_weights;
+uniform float u_extent;
+uniform bool u_halo;
 out vec4 outColor;
-void main(){outColor=texture(u_tex0,v_uv)*u_weights.x+texture(u_tex1,v_uv)*u_weights.y+texture(u_tex2,v_uv)*u_weights.z+texture(u_tex3,v_uv)*u_weights.w;}`;
+void main(){
+  if(u_halo && length(v_uv-vec2(.5))*2.0*u_extent<1.0)discard;
+  outColor=texture(u_tex0,v_uv)*u_weights.x+texture(u_tex1,v_uv)*u_weights.y+texture(u_tex2,v_uv)*u_weights.z+texture(u_tex3,v_uv)*u_weights.w;
+}`;
 
-type GL=WebGL2RenderingContext;
-type Pipeline={program:WebGLProgram;vao:WebGLVertexArrayObject;buffer:WebGLBuffer;uniforms:Record<string,WebGLUniformLocation>};
-function requireResource<T>(value:T|null,message:string):T{if(value===null)throw new Error(message);return value;}
-function shader(gl:GL,kind:number,source:string){
-  const s=requireResource(gl.createShader(kind),'Cannot create shader');
-  gl.shaderSource(s,source);gl.compileShader(s);
-  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const log=gl.getShaderInfoLog(s);gl.deleteShader(s);throw new Error('Shader compilation: '+log);}
-  return s;
+type Uniforms=Record<string,THREE.IUniform>;
+function rgb(hex:string){return new THREE.Vector3(...([1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255) as [number,number,number]));}
+function raw(vertexShader:string,fragmentShader:string,uniforms:Uniforms,transparent=false){
+  return new THREE.RawShaderMaterial({vertexShader,fragmentShader,uniforms,glslVersion:THREE.GLSL3,
+    transparent,depthTest:false,depthWrite:false,blending:transparent?THREE.CustomBlending:THREE.NoBlending,
+    blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendEquation:THREE.AddEquation,toneMapped:false});
 }
-function pipeline(gl:GL,vertex:string,fragment:string,components:number,names:string[]):Pipeline{
-  const vs=shader(gl,gl.VERTEX_SHADER,vertex),fs=shader(gl,gl.FRAGMENT_SHADER,fragment);
-  const program=requireResource(gl.createProgram(),'Cannot create program');
-  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
-  gl.deleteShader(vs);gl.deleteShader(fs);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){const log=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw new Error('Program link: '+log);}
-  const vao=requireResource(gl.createVertexArray(),'Cannot create vertex array'),buffer=requireResource(gl.createBuffer(),'Cannot create buffer');
-  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,components,gl.FLOAT,false,0,0);
-  const uniforms:Record<string,WebGLUniformLocation>={};
-  for(const name of names)uniforms[name]=requireResource(gl.getUniformLocation(program,name),'Missing uniform '+name);
-  return {program,vao,buffer,uniforms};
+function geometry(points:readonly number[]){
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(points),3));return g;
 }
-function rgb(hex:string):[number,number,number]{return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255) as [number,number,number];}
-type CachedBody={size:number;textures:Map<string,WebGLTexture>};
-type Geometry={key:string;grid:Frame['grid'];orbits:Frame['orbits'];gridCount:number;orbitCount:number};
+function replaceGeometry(object:THREE.Points|THREE.LineSegments,next:THREE.BufferGeometry){
+  object.geometry.dispose();object.geometry=next;
+}
+function lineObject(color:string,order:number,transparent=false){
+  const material=raw(LINE_VERTEX,LINE_FRAGMENT,{u_size:{value:new THREE.Vector2(1,1)},u_color:{value:rgb(color)}},transparent);
+  const object=new THREE.LineSegments(geometry([]),material);object.frustumCulled=false;object.renderOrder=order;return object;
+}
+function lineVertices(points:readonly Point[]){return points.flatMap(([x,y])=>[x,y,0]);}
+type BodyModel={core:THREE.Mesh<THREE.SphereGeometry,THREE.RawShaderMaterial>;halo:THREE.Mesh<THREE.PlaneGeometry,THREE.RawShaderMaterial>;size:number;textures:Map<string,THREE.DataTexture>};
+type Geometry={key:string;grid:Frame['grid'];orbits:Frame['orbits']};
 
-/** Single WebGL scene renderer. Rust owns projection and world state.
- * CPU generates bounded pixel-art source textures; the GPU performs drawing and blending. */
+/** Single Three.js scene renderer. Rust owns world projection. Initial models
+ * are sphere meshes in projected view space with pixel materials and halo planes. */
 export class GpuRenderer {
-  readonly gl:GL;
+  readonly gl:WebGL2RenderingContext;
   readonly adapter:string;
-  private star:Pipeline;
-  private grid:Pipeline;
-  private orbits:Pipeline;
-  private selection:Pipeline;
-  private body:Pipeline;
+  private renderer:THREE.WebGLRenderer;
+  private scene=new THREE.Scene();
+  private camera=new THREE.OrthographicCamera(0,1,1,0,.1,1e7);
+  private star:THREE.Points<THREE.BufferGeometry,THREE.RawShaderMaterial>;
+  private grid=lineObject('#293957',1);
+  private orbits=lineObject('#526889',2);
+  private selection:ReturnType<typeof lineObject>;
+  private sphere=new THREE.SphereGeometry(1,48,32);
+  private plane=new THREE.PlaneGeometry(2,2);
   private field:Star[]|null=null;
   private geometry:Geometry|null=null;
-  private sprites=new Map<Appearance,CachedBody>();
-  private accent:[number,number,number];
+  private sprites=new Map<Appearance,BodyModel>();
+  private width=0;
+  private height=0;
   constructor(readonly canvas:HTMLCanvasElement){
-    this.gl=requireResource(canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false}), 'WebGL 2 unavailable');
-    const gl=this.gl;
-    const debug=gl.getExtension('WEBGL_debug_renderer_info');
-    this.adapter=String(gl.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:gl.RENDERER));
-    this.star=pipeline(gl,STAR_VERTEX,STAR_FRAGMENT,4,['u_size','u_time']);
-    this.grid=pipeline(gl,LINE_VERTEX,LINE_FRAGMENT,2,['u_size','u_color']);
-    this.orbits=pipeline(gl,LINE_VERTEX,LINE_FRAGMENT,2,['u_size','u_color']);
-    this.selection=pipeline(gl,LINE_VERTEX,LINE_FRAGMENT,2,['u_size','u_color']);
-    this.body=pipeline(gl,BODY_VERTEX,BODY_FRAGMENT,2,['u_size','u_rect','u_weights','u_tex0','u_tex1','u_tex2','u_tex3']);
-    this.upload(this.body,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
+    this.renderer=new THREE.WebGLRenderer({canvas,alpha:false,antialias:false,depth:true,stencil:false,preserveDrawingBuffer:false});
+    this.renderer.setPixelRatio(1);this.renderer.setClearColor(SPACE_BACKGROUND,1);
+    this.renderer.debug.checkShaderErrors=true;
+    this.renderer.debug.onShaderError=(gl,program,vertex,fragment)=>{
+      throw new Error('Three.js shader: '+[gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex),gl.getShaderInfoLog(fragment)].join(' '));
+    };
+    this.gl=this.renderer.getContext();
+    const debug=this.gl.getExtension('WEBGL_debug_renderer_info');
+    this.adapter=String(this.gl.getParameter(debug?debug.UNMASKED_RENDERER_WEBGL:this.gl.RENDERER));
+    this.camera.position.z=1000000;
+    const material=raw(STAR_VERTEX,STAR_FRAGMENT,{u_size:{value:new THREE.Vector2(1,1)},u_time:{value:0}});
+    this.star=new THREE.Points(geometry([]),material);this.star.frustumCulled=false;this.star.renderOrder=0;
     const token=canvas.ownerDocument.defaultView?.getComputedStyle(canvas.ownerDocument.documentElement).getPropertyValue('--accent-light').trim()??'';
-    this.accent=rgb(/^#[0-9a-f]{6}$/i.test(token)?token:'#ffda63');
-    gl.disable(gl.DITHER);gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
-    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    this.selection=lineObject(/^#[0-9a-f]{6}$/i.test(token)?token:'#ffda63',100,true);
+    this.scene.add(this.star,this.grid,this.orbits,this.selection);this.resize();
   }
-  private upload(p:Pipeline,data:Float32Array,usage:number){
-    const gl=this.gl;gl.bindVertexArray(p.vao);gl.bindBuffer(gl.ARRAY_BUFFER,p.buffer);gl.bufferData(gl.ARRAY_BUFFER,data,usage);
+  get drawCalls(){return this.renderer.info.render.calls;}
+  get triangles(){return this.renderer.info.render.triangles;}
+  get textureCount(){return this.renderer.info.memory.textures;}
+  private resize(){
+    const w=this.canvas.width,h=this.canvas.height;
+    if(w===this.width&&h===this.height)return;
+    this.width=w;this.height=h;this.renderer.setSize(w,h,false);
+    this.camera.right=w;this.camera.top=h;this.camera.updateProjectionMatrix();
   }
-  private use(p:Pipeline,w:number,h:number){
-    const gl=this.gl;gl.useProgram(p.program);gl.bindVertexArray(p.vao);gl.uniform2f(p.uniforms.u_size,w,h);
+  private hide(){
+    this.star.visible=false;this.grid.visible=false;this.orbits.visible=false;this.selection.visible=false;
+    for(const entry of this.sprites.values()){entry.core.visible=false;entry.halo.visible=false;}
   }
-  clear(){
-    const gl=this.gl;gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);gl.clearColor(...rgb(SPACE_BACKGROUND),1);gl.clear(gl.COLOR_BUFFER_BIT);
-  }
-  background(field:Star[],seconds:number){
-    const gl=this.gl;
-    this.clear();
+  clear(){this.resize();this.hide();this.renderer.clear();}
+  private render(){this.renderer.render(this.scene,this.camera);}
+  private prepareBackground(field:Star[],seconds:number){
+    this.resize();this.hide();
     if(this.field!==field){
-      this.upload(this.star,new Float32Array(field.flatMap(s=>[s.x,s.y,s.phase,s.bright?1:0])),gl.STATIC_DRAW);
-      this.field=field;
+      const g=geometry(field.flatMap(s=>[s.x,s.y,s.phase]));
+      g.setAttribute('a_bright',new THREE.Float32BufferAttribute(field.map(s=>s.bright?1:0),1));
+      replaceGeometry(this.star,g);this.field=field;
     }
-    this.use(this.star,gl.drawingBufferWidth,gl.drawingBufferHeight);
-    gl.uniform1f(this.star.uniforms.u_time,seconds);
-    gl.drawArrays(gl.POINTS,0,field.length);
+    this.star.material.uniforms.u_size.value.set(this.width,this.height);
+    this.star.material.uniforms.u_time.value=seconds;this.star.visible=true;
   }
-  private drawLines(p:Pipeline,count:number,color:[number,number,number],w:number,h:number){
-    this.use(p,w,h);this.gl.uniform3f(p.uniforms.u_color,...color);this.gl.drawArrays(this.gl.LINES,0,count);
-  }
+  background(field:Star[],seconds:number){this.prepareBackground(field,seconds);this.render();}
   private prepareGeometry(frame:Frame,cache:boolean){
     const g=this.geometry;
-    if(cache&&g&&g.grid===frame.grid&&g.orbits===frame.orbits)return g;
+    if(cache&&g&&g.grid===frame.grid&&g.orbits===frame.orbits)return;
     const key=JSON.stringify([frame.grid,frame.orbits]);
-    if(cache&&g&&g.key===key){g.grid=frame.grid;g.orbits=frame.orbits;return g;}
-    const grid=new Float32Array(frame.grid.flat(2));
-    const segments:number[]=[];
-    for(const path of frame.orbits)for(let i=1;i<path.length;i++)segments.push(...path[i-1],...path[i]);
-    this.upload(this.grid,grid,this.gl.STATIC_DRAW);
-    this.upload(this.orbits,new Float32Array(segments),this.gl.STATIC_DRAW);
-    return this.geometry={key,grid:frame.grid,orbits:frame.orbits,gridCount:grid.length/2,orbitCount:segments.length/2};
+    if(cache&&g&&g.key===key){g.grid=frame.grid;g.orbits=frame.orbits;return;}
+    replaceGeometry(this.grid,geometry(lineVertices(frame.grid.flat())));
+    const segments:Point[]=[];
+    for(const path of frame.orbits)for(let i=1;i<path.length;i++)segments.push(path[i-1],path[i]);
+    replaceGeometry(this.orbits,geometry(lineVertices(segments)));
+    this.geometry={key,grid:frame.grid,orbits:frame.orbits};
   }
-  sprite(appearance:Appearance,x:number,y:number,r:number,seconds:number,sector:number){
-    const gl=this.gl,spec=spriteSpec(r,appearance),samples=textureSamples(seconds,sector,spec.size>256,appearance);
-    let entry=this.sprites.get(appearance);
-    if(!entry||entry.size!==spec.size){
-      if(entry)for(const tex of entry.textures.values())gl.deleteTexture(tex);
-      entry={size:spec.size,textures:new Map()};this.sprites.set(appearance,entry);
-    }
+  private model(appearance:Appearance):BodyModel{
+    const existing=this.sprites.get(appearance);if(existing)return existing;
+    const uniforms=(halo:boolean):Uniforms=>({u_tex0:{value:null},u_tex1:{value:null},u_tex2:{value:null},u_tex3:{value:null},
+      u_weights:{value:new THREE.Vector4()},u_extent:{value:1},u_halo:{value:halo}});
+    const core=new THREE.Mesh(this.sphere,raw(BODY_VERTEX,BODY_FRAGMENT,uniforms(false),true));
+    const halo=new THREE.Mesh(this.plane,raw(BODY_VERTEX,BODY_FRAGMENT,uniforms(true),true));
+    core.name=appearance+'-sphere';halo.name=appearance+'-halo';
+    core.frustumCulled=false;halo.frustumCulled=false;core.visible=false;halo.visible=false;
+    this.scene.add(core,halo);
+    const entry={core,halo,size:0,textures:new Map<string,THREE.DataTexture>()};
+    this.sprites.set(appearance,entry);return entry;
+  }
+  private prepareSprite(appearance:Appearance,x:number,y:number,r:number,seconds:number,sector:number,order:number){
+    const spec=spriteSpec(r,appearance),samples=textureSamples(seconds,sector,spec.size>256,appearance),entry=this.model(appearance);
+    if(entry.size!==spec.size){for(const tex of entry.textures.values())tex.dispose();entry.textures.clear();entry.size=spec.size;}
     const key=(s:{phase:number;sector:number})=>s.phase+':'+s.sector;
     const keep=new Set(samples.map(key));
-    for(const [k,tex] of entry.textures)if(!keep.has(k)){gl.deleteTexture(tex);entry.textures.delete(k);}
-    const span=Math.max(3,r*spec.extent*2),filter=span<=spec.size*1.25?gl.LINEAR:gl.NEAREST;
+    for(const [k,tex] of entry.textures)if(!keep.has(k)){tex.dispose();entry.textures.delete(k);}
+    const span=Math.max(3,r*spec.extent*2),filter=span<=spec.size*1.25?THREE.LinearFilter:THREE.NearestFilter;
     for(const s of samples){
       const k=key(s);
-      if(entry.textures.has(k))continue;
-      const tex=requireResource(gl.createTexture(),'Cannot create sprite texture');
-      const pixels=bodyPixels(appearance,spec,s.phase,s.sector);
-      // Premultiply before filtering to avoid dark/colored transparent edges.
-      for(let i=0;i<pixels.length;i+=4){const a=pixels[i+3]/255;pixels[i]*=a;pixels[i+1]*=a;pixels[i+2]*=a;}
-      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,spec.size,spec.size,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-      entry.textures.set(k,tex);
+      if(!entry.textures.has(k)){
+        const pixels=bodyPixels(appearance,spec,s.phase,s.sector);
+        for(let i=0;i<pixels.length;i+=4){const a=pixels[i+3]/255;pixels[i]*=a;pixels[i+1]*=a;pixels[i+2]*=a;}
+        const tex=new THREE.DataTexture(new Uint8Array(pixels),spec.size,spec.size,THREE.RGBAFormat,THREE.UnsignedByteType);
+        tex.colorSpace=THREE.NoColorSpace;tex.generateMipmaps=false;tex.minFilter=filter;tex.magFilter=filter;tex.needsUpdate=true;
+        entry.textures.set(k,tex);
+      }
+      const tex=entry.textures.get(k)!;
+      if(tex.minFilter!==filter||tex.magFilter!==filter){tex.minFilter=filter;tex.magFilter=filter;tex.needsUpdate=true;}
     }
-    this.use(this.body,gl.drawingBufferWidth,gl.drawingBufferHeight);
-    gl.uniform4f(this.body.uniforms.u_rect,x-span/2,y-span/2,span,span);
-    const weights=[0,0,0,0];
-    for(let i=0;i<4;i++){
-      const s=samples[i]??samples[0];weights[i]=samples[i]?.weight??0;
-      gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,entry.textures.get(key(s))!);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
-      gl.uniform1i(this.body.uniforms['u_tex'+i],i);
+    for(const mesh of [entry.core,entry.halo]){
+      const u=mesh.material.uniforms;
+      u.u_extent.value=spec.extent;u.u_weights.value.set(...([0,1,2,3].map(i=>samples[i]?.weight??0) as [number,number,number,number]));
+      for(let i=0;i<4;i++)u['u_tex'+i].value=entry.textures.get(key(samples[i]??samples[0]))!;
+      mesh.position.set(x,this.height-y,0);mesh.visible=true;
     }
-    gl.uniform4fv(this.body.uniforms.u_weights,weights);
-    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    entry.core.scale.setScalar(span/(2*spec.extent));entry.halo.scale.setScalar(span/2);
+    entry.halo.renderOrder=order;entry.core.renderOrder=order+1;
+  }
+  sprite(appearance:Appearance,x:number,y:number,r:number,seconds:number,sector:number){
+    this.resize();this.prepareSprite(appearance,x,y,r,seconds,sector,10);this.render();
   }
   atlas(frame:Frame,field:Star[],seconds:number,selected:number,grid:boolean,orbits:boolean,cacheGeometry=true){
-    const gl=this.gl,w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
-    this.background(field,seconds);
+    this.prepareBackground(field,seconds);
     if(grid||orbits){
-      const g=this.prepareGeometry(frame,cacheGeometry);
-      if(grid)this.drawLines(this.grid,g.gridCount,rgb('#293957'),frame.width,frame.height);
-      if(orbits)this.drawLines(this.orbits,g.orbitCount,rgb('#526889'),frame.width,frame.height);
+      this.prepareGeometry(frame,cacheGeometry);
+      for(const object of [this.grid,this.orbits])object.material.uniforms.u_size.value.set(frame.width,frame.height);
+      this.grid.visible=grid;this.orbits.visible=orbits;
     }
-    const sx=w/frame.width,sy=h/frame.height,scale=Math.min(sx,sy);
+    const sx=this.width/frame.width,sy=this.height/frame.height,scale=Math.min(sx,sy);
     const point=([x,y]:Point):Point=>[x*sx,y*sy];
     const primary=frame.bodies.find(b=>b.id===0);
-    for(const b of frame.bodies){
+    for(const [index,b] of frame.bodies.entries()){
       const [x,y]=point(b.screen),r=Math.max(.75,b.screenRadius*scale),appearance:Appearance=b.id===0?'fol':b.id===1?'yari':'hano';
       const extent=appearance==='fol'?1.8:appearance==='yari'?1.55:1.16;
-      if(x+r*extent<0||x-r*extent>w||y+r*extent<0||y-r*extent>h)continue;
+      if(x+r*extent<0||x-r*extent>this.width||y+r*extent<0||y-r*extent>this.height)continue;
       const sector=primary?lightSector((primary.screen[0]-b.screen[0])*sx,(primary.screen[1]-b.screen[1])*sy):20;
-      this.sprite(appearance,x,y,r,seconds,sector);
+      this.prepareSprite(appearance,x,y,r,seconds,sector,10+index*2);
     }
     const b=frame.bodies.find(b=>b.id===selected);
     if(b){
       const [x,y]=point(b.screen),r=(b.screenRadius+6)*scale,edge=6*scale;
-      this.upload(this.selection,new Float32Array([x-r,y-r,x-r+edge,y-r,x-r,y-r,x-r,y-r+edge,x+r,y+r,x+r-edge,y+r,x+r,y+r,x+r,y+r-edge]),gl.DYNAMIC_DRAW);
-      this.drawLines(this.selection,8,this.accent,w,h);
+      replaceGeometry(this.selection,geometry(lineVertices([[x-r,y-r],[x-r+edge,y-r],[x-r,y-r],[x-r,y-r+edge],[x+r,y+r],[x+r-edge,y+r],[x+r,y+r],[x+r,y+r-edge]])));
+      this.selection.material.uniforms.u_size.value.set(this.width,this.height);this.selection.visible=true;
     }
+    this.render();
+  }
+  /** CI-only model format probe, conventional 3D camera, same renderer. */
+  renderModelProbe(model:THREE.Object3D){
+    this.resize();const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,10);
+    camera.position.z=3;scene.add(model);this.renderer.render(scene,camera);scene.remove(model);
   }
   readPixels(x=0,y=0,w=this.gl.drawingBufferWidth,h=this.gl.drawingBufferHeight){
     const gl=this.gl,pixels=new Uint8Array(w*h*4);gl.readPixels(x,y,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
     if(gl.getError()!==gl.NO_ERROR)throw new Error('WebGL readback failed');return pixels;
   }
   dispose(){
-    const gl=this.gl;
-    for(const e of this.sprites.values())for(const tex of e.textures.values())gl.deleteTexture(tex);
-    this.sprites.clear();
-    for(const p of [this.star,this.grid,this.orbits,this.selection,this.body]){gl.deleteBuffer(p.buffer);gl.deleteVertexArray(p.vao);gl.deleteProgram(p.program);}
+    for(const e of this.sprites.values()){for(const tex of e.textures.values())tex.dispose();e.core.material.dispose();e.halo.material.dispose();}
+    this.sprites.clear();this.sphere.dispose();this.plane.dispose();
+    for(const object of [this.star,this.grid,this.orbits,this.selection]){object.geometry.dispose();object.material.dispose();}
+    this.scene.clear();this.renderer.dispose();
   }
 }
 
-/** Rebuild resources on context restore; no hidden Canvas 2D fallback. */
+/** Recreate Three.js resources on context restore; no parallel scene renderer. */
 export function mountGpu(canvas:HTMLCanvasElement,onStatus:(message:string|null)=>void){
   let renderer:GpuRenderer|null=null;
   const init=()=>{try{renderer=new GpuRenderer(canvas);onStatus(null);}catch(e){renderer=null;onStatus(e instanceof Error?e.message:'WebGL 2 unavailable');}};
-  const lost=(event:Event)=>{event.preventDefault();renderer=null;onStatus('Graphics context lost; waiting for restore');};
+  const lost=(event:Event)=>{event.preventDefault();renderer?.dispose();renderer=null;onStatus('Graphics context lost; waiting for restore');};
   canvas.addEventListener('webglcontextlost',lost);canvas.addEventListener('webglcontextrestored',init);
   init();
   return {get renderer(){return renderer;},dispose(){canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',init);renderer?.dispose();renderer=null;}};

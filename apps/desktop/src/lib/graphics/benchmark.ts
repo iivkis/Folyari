@@ -30,7 +30,7 @@ export async function renderExperiments(liveIntervals:number[]=[]){
         await new Promise(resolve=>setTimeout(resolve,0));
       }
     }
-    return {userAgent:navigator.userAgent,devicePixelRatio:window.devicePixelRatio,renderer:'WebGL 2',adapter:renderers[1].adapter,liveRaf:summarize(liveIntervals),
+    return {userAgent:navigator.userAgent,devicePixelRatio:window.devicePixelRatio,renderer:'Three.js / WebGL 2',adapter:renderers[1].adapter,liveRaf:summarize(liveIntervals),
       workload:'detached WebGL 2, synthetic fractional motion and changing texture phase, cached vs reuploaded geometry, 4 warmup + 20 submit samples per mode; readback separately',rows};
   }finally{renderers.forEach(renderer=>renderer.dispose());}
 }

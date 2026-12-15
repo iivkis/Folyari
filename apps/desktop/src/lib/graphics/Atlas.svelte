@@ -14,7 +14,7 @@
   let canvas:HTMLCanvasElement;
   let frame=$state.raw<Frame|null>(null);
   let displayed:Frame|null=null;
-  let labels=$state.raw<AtlasLabel[]>([]),labelViewport=$state({width:1,height:1}),graphicsError=$state<string|null>(null),adapter=$state('N/A');
+  let labels=$state.raw<AtlasLabel[]>([]),labelViewport=$state({width:1,height:1}),graphicsError=$state<string|null>(null),adapter=$state('N/A'),drawCalls=$state(0),triangles=$state(0),textureCount=$state(0);
   const snapshots=new SnapshotBuffer();
   let diagnostics=$state(false);
   const intervals=new Samples(),preparation=new Samples(),renders=new Samples(),roundTrips=new Samples(),updates=new Samples(),projections=new Samples(),snapshotIntervals=new Samples(),snapshotAges=new Samples(),longFrames=new Samples();
@@ -110,7 +110,7 @@
           labels=atlasLabels(presentation);labelViewport={width:presentation.width,height:presentation.height};
           renders.add(performance.now()-drawStart);
           displayed=presentation;canvas.dataset.renderer='webgl2';adapter=renderer.adapter;
-          if(diagnostics&&now-lastPublish>=250){publishMetrics();lastPublish=now;}
+          if(diagnostics&&now-lastPublish>=250){publishMetrics();drawCalls=renderer.drawCalls;triangles=renderer.triangles;textureCount=renderer.textureCount;lastPublish=now;}
         }
       }
       else {lastFrame=null;}
@@ -147,7 +147,7 @@
             <span class="map-label" style:left={label.left/labelViewport.width*100+'%'} style:top={label.top/labelViewport.height*100+'%'} style:width={label.width+'px'}>{label.name}</span>
           {/each}
         {/if}
-        {#if diagnostics}<Diagnostics scene="Stellar Atlas" {adapter} {...stats} objects={frame?.bodies.length??null} {zoom} close={()=>diagnostics=false}/>{/if}
+        {#if diagnostics}<Diagnostics scene="Stellar Atlas" {adapter} {drawCalls} {triangles} {textureCount} {...stats} objects={frame?.bodies.length??null} {zoom} close={()=>diagnostics=false}/>{/if}
       </div>
       <div class="tools">
         <Button variant="secondary" onclick={()=>zoomBy(.8)} aria-label="Zoom out">−</Button>
