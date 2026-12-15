@@ -1,4 +1,17 @@
-use crate::ui::Rect;
+/// Continuous logical-pixel rectangle; independent of any renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rect {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Rect {
+    pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Self {
+        Self { x, y, width, height }
+    }
+}
 
 /// A position in Cartesian world coordinates; positive Y points upward.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,8 +26,7 @@ impl Point {
     }
 }
 
-/// Visible world bounds. The nominal physical height of one terminal cell is
-/// twice its width; this is an estimate, not a font measurement.
+/// Visible world bounds in a continuous coordinate system.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewport {
     pub(crate) left: f64,
@@ -25,16 +37,16 @@ pub struct Viewport {
 
 impl Viewport {
     /// Fit a centered view with the specified vertical half extent.
-    /// The ratio is configurable to allow measured terminal cell proportions.
-    pub fn fit(area: Rect, half_height: f64, cell_height_over_width: f64) -> Option<Self> {
+    /// The pixel aspect ratio is normally 1.0.
+    pub fn fit(area: Rect, half_height: f64, pixel_height_over_width: f64) -> Option<Self> {
         if area.width < 2 || area.height < 2 || !half_height.is_finite()
-            || half_height <= 0.0 || !cell_height_over_width.is_finite()
-            || cell_height_over_width <= 0.0
+            || half_height <= 0.0 || !pixel_height_over_width.is_finite()
+            || pixel_height_over_width <= 0.0
         {
             return None;
         }
         let half_width = half_height * f64::from(area.width)
-            / (f64::from(area.height) * cell_height_over_width);
+            / (f64::from(area.height) * pixel_height_over_width);
         if !(2.0 * half_width).is_finite() || half_width <= 0.0 || !(2.0 * half_height).is_finite() {
             return None;
         }
@@ -50,14 +62,14 @@ impl Viewport {
         point.x >= self.left && point.x <= self.right && point.y >= self.bottom && point.y <= self.top
     }
 
-    pub(crate) fn intersects_circle(self, center: Point, radius: f64) -> bool {
+    pub fn intersects_circle(self, center: Point, radius: f64) -> bool {
         radius.is_finite() && radius > 0.0 && center.x.is_finite() && center.y.is_finite()
             && center.x + radius >= self.left && center.x - radius <= self.right
             && center.y + radius >= self.bottom && center.y - radius <= self.top
     }
 
     /// Liang-Barsky clipping preserves visible parts of crossing segments.
-    pub(crate) fn clip_line(self, a: Point, b: Point) -> Option<(Point, Point)> {
+    pub fn clip_line(self, a: Point, b: Point) -> Option<(Point, Point)> {
         if ![a.x, a.y, b.x, b.y].iter().all(|v| v.is_finite()) { return None; }
         let dx = b.x - a.x;
         let dy = b.y - a.y;
@@ -87,11 +99,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fit_preserves_nominal_physical_aspect() {
-        let view = Viewport::fit(Rect::new(0, 0, 80, 20), 1.0, 2.0).unwrap();
+    fn fit_preserves_physical_aspect() {
+        let view = Viewport::fit(Rect::new(0, 0, 80, 40), 1.0, 1.0).unwrap();
         assert_eq!(view.at(0.0, 0.0), Point::new(-2.0, -1.0));
         assert_eq!(view.at(1.0, 1.0), Point::new(2.0, 1.0));
-        let resized = Viewport::fit(Rect::new(0, 0, 40, 20), 1.0, 2.0).unwrap();
+        let resized = Viewport::fit(Rect::new(0, 0, 40, 40), 1.0, 1.0).unwrap();
         assert_eq!(resized.at(1.0, 1.0), Point::new(1.0, 1.0));
         assert!(Viewport::fit(Rect::new(0, 0, 1, 1), 1.0, 2.0).is_none());
         assert!(Viewport::fit(Rect::new(0, 0, 40, 20), f64::NAN, 2.0).is_none());
@@ -100,7 +112,7 @@ mod tests {
 
     #[test]
     fn clips_crossing_and_rejects_external_geometry() {
-        let view = Viewport::fit(Rect::new(0, 0, 20, 10), 1.0, 2.0).unwrap();
+        let view = Viewport::fit(Rect::new(0, 0, 20, 20), 1.0, 1.0).unwrap();
         assert_eq!(view.clip_line(Point::new(-3.0, 0.0), Point::new(3.0, 0.0)),
             Some((Point::new(-1.0, 0.0), Point::new(1.0, 0.0))));
         assert!(view.clip_line(Point::new(-3.0, 2.0), Point::new(3.0, 2.0)).is_none());

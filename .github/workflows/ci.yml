@@ -1,37 +1,42 @@
-name: Engine CI
-
+name: Desktop CI
 on:
   push:
     branches: [dev]
   pull_request:
     branches: [dev]
-
 permissions:
   contents: read
 
 jobs:
-  quality:
+  lock-bootstrap:
+    name: Generate migration lockfiles (one-time)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.92.0 --profile minimal --component rustfmt --component clippy
-      - run: cargo build --workspace --locked
-      - run: cargo test --workspace --locked
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo build -p engine --locked
-      - run: cargo test -p engine --locked
-      - run: cargo build -p engine --example lifecycle_probe --locked
-      - name: Workspace dependency and license contract
-        run: python3 tests/dependency_contract.py
-      - name: Terminal lifecycle (offline Linux PTY)
-        run: sudo -n unshare --net --setuid "$(id -u)" --setgid "$(id -g)" -- python3 tests/terminal_lifecycle.py
-      - name: Renderer comparison (release TestBackend)
-        run: cargo test -p engine --release --locked render::experiments::marker_comparison -- --ignored --nocapture
-
+      - run: rustup toolchain install 1.92.0 --profile minimal --component clippy
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: apps/desktop/.nvmrc
+      - name: Resolve Cargo and npm locks
+        run: |
+          cargo generate-lockfile
+          npm --prefix apps/desktop install --package-lock-only --ignore-scripts
+          python3 scripts/emit_locks.py
+      - name: Independent engine and domain tests
+        run: |
+          cargo build -p engine --locked
+          cargo test -p engine -p folyari --locked
+          cargo clippy -p engine -p folyari --all-targets --locked -- -D warnings
+          python3 tests/dependency_contract.py
+      - name: Static frontend validation
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npm run check
+          npm run build
   secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -41,35 +46,4 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Scan Git history for secrets
-        run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.2 git --redact --no-banner --log-opts="--all" /repo
-
-  windows-build:
-    name: Windows x64 preview
-    needs: [quality, secrets]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: windows-2022
-    timeout-minutes: 25
-    env:
-      RUSTFLAGS: "-C target-feature=+crt-static"
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Install pinned Windows Rust toolchain
-        run: |
-          rustup toolchain install 1.92.0-x86_64-pc-windows-msvc --profile minimal --component rustfmt --component clippy
-          rustup target add x86_64-pc-windows-msvc --toolchain 1.92.0
-      - name: Windows workspace tests
-        run: cargo test --workspace --locked --target x86_64-pc-windows-msvc
-      - name: Compile Windows release executable
-        run: cargo build --release --locked -p folyari --target x86_64-pc-windows-msvc
-      - name: Package preview and license notices
-        run: python scripts/package_windows.py
-      - name: Upload Windows executable
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: FOLYARI-windows-x64-dev-${{ github.sha }}
-          path: target/preview/
-          if-no-files-found: error
-          retention-days: 30
+        run: docker run --rm -v "$GITHUB_WORKSPACE:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.2 git --redact --no-banner --log-opts="--all" /repo

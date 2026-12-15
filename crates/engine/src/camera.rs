@@ -1,6 +1,6 @@
-//! Camera controls and reversible projection in terminal-cell coordinates.
+//! Camera controls and reversible projection in continuous screen coordinates.
 
-use crate::{render::{Point, Viewport}, ui::Rect};
+use crate::geometry::{Point, Viewport, Rect};
 
 /// Camera with bounded zoom and finite world coordinates.
 /// Larger zoom values show a smaller portion of the world.
@@ -9,12 +9,12 @@ pub struct Camera {
     center: Point,
     zoom: f64,
     half_height: f64,
-    cell_aspect: f64,
+    pixel_aspect: f64,
 }
 
 impl Default for Camera {
     fn default() -> Self {
-        Self { center: Point::new(0.0, 0.0), zoom: 1.0, half_height: 1.0, cell_aspect: 2.0 }
+        Self { center: Point::new(0.0, 0.0), zoom: 1.0, half_height: 1.0, pixel_aspect: 1.0 }
     }
 }
 
@@ -23,13 +23,13 @@ impl Camera {
     pub const MAX_ZOOM: f64 = 64.0;
     pub const MAX_CENTER: f64 = 1.0e12;
 
-    pub fn new(half_height: f64, cell_aspect: f64) -> Option<Self> {
+    pub fn new(half_height: f64, pixel_aspect: f64) -> Option<Self> {
         if !half_height.is_finite() || !(1.0e-3..=1.0e9).contains(&half_height)
-            || !cell_aspect.is_finite() || !(0.1..=10.0).contains(&cell_aspect)
+            || !pixel_aspect.is_finite() || !(0.1..=10.0).contains(&pixel_aspect)
         {
             return None;
         }
-        Some(Self { half_height, cell_aspect, ..Self::default() })
+        Some(Self { half_height, pixel_aspect, ..Self::default() })
     }
 
     pub fn center(self) -> Point { self.center }
@@ -49,7 +49,7 @@ impl Camera {
     }
 
     pub fn viewport(self, area: Rect) -> Option<Viewport> {
-        let mut view = Viewport::fit(area, self.half_height / self.zoom, self.cell_aspect)?;
+        let mut view = Viewport::fit(area, self.half_height / self.zoom, self.pixel_aspect)?;
         view.left += self.center.x;
         view.right += self.center.x;
         view.bottom += self.center.y;
@@ -58,29 +58,28 @@ impl Camera {
     }
 
     /// Convert a world point to continuous screen coordinates, with the
-    /// upper-left cell at (area.x, area.y). Outside points are not projected.
-    /// The endpoints match Canvas raster bounds (first and last cells).
+    /// upper-left corner at (area.x, area.y). Outside points are not projected.
+    /// The endpoints match the edges of the logical-pixel viewport.
     pub fn world_to_screen(self, area: Rect, point: Point) -> Option<Point> {
         let view = self.viewport(area)?;
         if !view.contains(point) { return None; }
         Some(Point::new(
-            f64::from(area.x) + (point.x - view.left) / (view.right - view.left) * f64::from(area.width - 1),
-            f64::from(area.y) + (view.top - point.y) / (view.top - view.bottom) * f64::from(area.height - 1),
+            f64::from(area.x) + (point.x - view.left) / (view.right - view.left) * f64::from(area.width),
+            f64::from(area.y) + (view.top - point.y) / (view.top - view.bottom) * f64::from(area.height),
         ))
     }
 
-    /// Inverse of world_to_screen. Integer mouse coordinates identify a
-    /// cell-level sample, not the precise subcell Braille dot.
+    /// Inverse of world_to_screen, using continuous logical pixel positions.
     pub fn screen_to_world(self, area: Rect, point: Point) -> Option<Point> {
         let view = self.viewport(area)?;
         let x = point.x - f64::from(area.x);
         let y = point.y - f64::from(area.y);
-        if !(0.0..=f64::from(area.width - 1)).contains(&x)
-            || !(0.0..=f64::from(area.height - 1)).contains(&y)
+        if !(0.0..=f64::from(area.width)).contains(&x)
+            || !(0.0..=f64::from(area.height)).contains(&y)
         {
             return None;
         }
-        Some(view.at(x / f64::from(area.width - 1), 1.0 - y / f64::from(area.height - 1)))
+        Some(view.at(x / f64::from(area.width), 1.0 - y / f64::from(area.height)))
     }
 }
 

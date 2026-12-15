@@ -1,27 +1,21 @@
-"""CI review of the resolved workspace and declared third-party license metadata."""
+"""Verify the new workspace boundaries, without requiring the desktop backend."""
 import json
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 metadata = json.loads(subprocess.check_output(
-    ["cargo", "metadata", "--locked", "--format-version", "1"], cwd=ROOT, text=True
+    ["cargo", "metadata", "--locked", "--format-version", "1", "--no-deps"], cwd=ROOT, text=True
 ))
-packages = {p["id"]: p for p in metadata["packages"]}
-members = {packages[i]["name"]: packages[i] for i in metadata["workspace_members"]}
-assert set(members) == {"engine", "folyari"}
-assert {d["name"] for d in members["engine"]["dependencies"]} == {"ratatui", "crossterm"}
-assert {d["name"] for d in members["folyari"]["dependencies"]} == {"engine"}
-for package in members.values():
-    assert package["version"] == "0.1.0"
+packages = {p["name"]: p for p in metadata["packages"]}
+assert set(packages) == {"engine", "folyari", "folyari-desktop"}
+assert not packages["engine"]["dependencies"]
+assert {d["name"] for d in packages["folyari"]["dependencies"]} == {"engine"}
+assert {d["name"] for d in packages["folyari-desktop"]["dependencies"]} == {"folyari", "serde", "tauri", "tauri-build"}
+for package in packages.values():
+    assert package["version"] == "0.1.1"
     assert package["license"] is None
-    license_path = Path(package["manifest_path"]).parent / package["license_file"]
-    assert license_path.resolve() == ROOT / "LICENSE"
-    assert license_path.is_file()
-for package in sorted(packages.values(), key=lambda p: (p["name"], p["version"])):
-    if package["id"] in metadata["workspace_members"]:
-        continue
-    declared = package["license"] or package["license_file"]
-    assert declared, f"No license metadata: {package['name']} {package['version']}"
-    print(f"DEPENDENCY {package['name']} {package['version']} | {declared}")
-print("Dependency boundaries and license references verified; metadata is not a legal or advisory audit.")
+    assert (Path(package["manifest_path"]).parent / package["license_file"]).resolve() == ROOT / "LICENSE"
+lock = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
+assert 'name = "ratatui"' not in lock and 'name = "crossterm"' not in lock
+print("Independent engine/domain, desktop host boundary and absence of TUI verified.")

@@ -1,0 +1,11 @@
+{
+  "identifier": "main-local",
+  "description": "Only the local foundation IPC for the main window.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-foundation-status",
+    "allow-confirm-smoke"
+  ]
+}

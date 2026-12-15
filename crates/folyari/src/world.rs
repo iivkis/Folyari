@@ -1,7 +1,7 @@
 //! Noncanonical kinematic fixture for the offline technical Atlas.
-//! All radii, periods, sizes, colors and initial phases are illustrative.
+//! All radii, periods, sizes and initial phases are illustrative.
 
-use engine::{animation::phase, render::{Color, Point}};
+use engine::{animation::phase, geometry::Point};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
@@ -10,17 +10,16 @@ pub struct Body {
     pub orbit: f64,
     pub period: f64,
     pub radius: f64,
-    pub color: Color,
     initial_phase: f64,
 }
 
 pub const BODIES: [Body; 3] = [
     Body { name: "Fol", kind: "Star", orbit: 2.4, period: 24.0, radius: 0.65,
-        color: Color::Yellow, initial_phase: 0.0 },
+        initial_phase: 0.0 },
     Body { name: "Yari", kind: "Star", orbit: 3.6, period: 24.0, radius: 0.45,
-        color: Color::LightRed, initial_phase: 0.5 },
+        initial_phase: 0.5 },
     Body { name: "Hano-Folyari", kind: "Planet", orbit: 7.5, period: 75.0, radius: 0.28,
-        color: Color::LightBlue, initial_phase: 0.25 },
+        initial_phase: 0.25 },
 ];
 
 impl Body {
