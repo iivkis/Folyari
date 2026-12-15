@@ -1,5 +1,6 @@
 import type { Body,Frame,Point } from '../ipc/atlas';
 import { paint,type Star } from './starfield.ts';
+import { paintBody,lightSector,type Appearance } from './body-art.ts';
 
 /** In the orthographic view, ray/sphere intersection maps to a disc hit.
  * Choose the visible silhouette in reverse painter order. */
@@ -25,24 +26,20 @@ export function line(ctx:Pick<CanvasRenderingContext2D,'fillRect'>,a:Point,b:Poi
   for(;;){ctx.fillRect(x,y,1,1);if(x===ex&&y===ey)break;
     const e=2*error;if(e>=dy){error+=dy;x+=sx;}if(e<=dx){error+=dx;y+=sy;}}
 }
-function disk(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,w:number,h:number){
-  for(let row=Math.max(0,Math.ceil(y-r));row<=Math.min(h-1,Math.floor(y+r));row++){
-    const half=Math.sqrt(Math.max(0,r*r-(row-y)**2));
-    const left=Math.max(0,Math.ceil(x-half)),right=Math.min(w-1,Math.floor(x+half));
-    if(right>=left)ctx.fillRect(left,row,right-left+1,1);
-  }
-}
 export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:Frame,field:Star[],seconds:number,selected:number,grid:boolean,orbits:boolean){
   paint(ctx,w,h,field,seconds);
   const sx=w/frame.width,sy=h/frame.height,scale=Math.min(sx,sy);
   const point=([x,y]:Point):Point=>[x*sx,y*sy];
-  if(grid){ctx.fillStyle='#25394a';for(const [a,b] of frame.grid)line(ctx,point(a),point(b),w,h);}
-  if(orbits){ctx.fillStyle='#455568';for(const path of frame.orbits)for(let i=1;i<path.length;i++)line(ctx,point(path[i-1]),point(path[i]),w,h);}
+  if(grid){ctx.fillStyle='#304554';for(const [a,b] of frame.grid)line(ctx,point(a),point(b),w,h);}
+  if(orbits){ctx.fillStyle='#53677a';for(const path of frame.orbits)for(let i=1;i<path.length;i++)line(ctx,point(path[i-1]),point(path[i]),w,h);}
+  const primary=frame.bodies.find(b=>b.id===0);
   for(const b of frame.bodies){
     const [x,y]=point(b.screen),r=Math.max(.75,b.screenRadius*scale);
-    if(x+r<0||x-r>w||y+r<0||y-r>h)continue;
-    ctx.fillStyle=b.id===0?'#ead6a1':b.id===1?'#e7a192':'#86bdcf';disk(ctx,x,y,r,w,h);
-    ctx.fillStyle=b.id===0?'#fff3d4':b.id===1?'#ffd9c9':'#b9e8ef';disk(ctx,x-r*.18,y-r*.18,r*.58,w,h);
+    const appearance:Appearance=b.id===0?'fol':b.id===1?'yari':'hano';
+    const extent=appearance==='fol'?1.8:appearance==='yari'?1.55:1.16;
+    if(x+r*extent<0||x-r*extent>w||y+r*extent<0||y-r*extent>h)continue;
+    const sector=primary?lightSector((primary.screen[0]-b.screen[0])*sx,(primary.screen[1]-b.screen[1])*sy):20;
+    paintBody(ctx,appearance,x,y,r,seconds,sector);
   }
   const b=frame.bodies.find(b=>b.id===selected);
   if(b){
@@ -51,12 +48,12 @@ export function paintAtlas(ctx:CanvasRenderingContext2D,w:number,h:number,frame:
     for(const [a,z] of [[[x-r,y-r],[x-r+6*scale,y-r]],[[x-r,y-r],[x-r,y-r+6*scale]],[[x+r,y+r],[x+r-6*scale,y+r]],[[x+r,y+r],[x+r,y+r-6*scale]]] as [Point,Point][])line(ctx,a,z,w,h);
   }
   // Non-pixelated text, clipped to viewport and checked for label collisions.
-  ctx.font=Math.max(11,Math.round(12*scale))+'px sans-serif';ctx.textBaseline='top';
+  ctx.font=Math.max(11,Math.round(13*scale))+'px sans-serif';ctx.textBaseline='top';
   const used:number[][]=[];
   for(const b of [...frame.bodies].reverse()){
     const [x,y]=point(b.screen);if(x<0||x>=w||y<0||y>=h)continue;
     const tw=ctx.measureText(b.name).width+8*scale,th=16*scale;
-    const lx=Math.max(0,Math.min(w-tw,x+b.screenRadius*scale+8*scale)),ly=Math.max(0,Math.min(h-th,y-th/2));
+    const lx=Math.max(0,Math.min(w-tw,x+b.screenRadius*scale*(b.id===0?1.8:b.id===1?1.55:1.16)+6*scale)),ly=Math.max(0,Math.min(h-th,y-th/2));
     if(used.some(([a,c,d,e])=>lx<a+d&&lx+tw>a&&ly<c+e&&ly+th>c))continue;
     used.push([lx,ly,tw,th]);ctx.fillStyle='#080d15';ctx.fillRect(lx,ly,tw,th);
     ctx.fillStyle='#edf3fa';ctx.fillText(b.name,lx+4*scale,ly+2*scale);

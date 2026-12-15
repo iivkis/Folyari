@@ -4,6 +4,7 @@ import { sessionActive } from './session';
 import { readAtlas, controlAtlas } from './atlas';
 import { stars, paint } from '../graphics/starfield';
 import { renderExperiments } from '../graphics/benchmark';
+import { bodyPixels,spriteSpec } from '../graphics/body-art';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -70,6 +71,15 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(document.getElementById('engine-diagnostics')?.textContent?.includes('Canvas submit'),'Diagnostic metrics visible');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'F3',bubbles:true}));
   await until(()=>!document.getElementById('engine-diagnostics'));
+  // Pixel-level contract for the new procedural sphere textures.
+  const sprite=spriteSpec(24,'fol');
+  const cool=bodyPixels('fol',sprite,0,0);
+  const warm=bodyPixels('yari',sprite,0,0);
+  assert(cool.some((v,i)=>v!==warm[i]),'Different star appearances');
+  const planet=spriteSpec(24,'hano');
+  const day=bodyPixels('hano',planet,0,0);
+  const night=bodyPixels('hano',planet,0,16);
+  assert(day.some((v,i)=>v!==night[i]),'Directional planet lighting');
   const report=await renderExperiments();
   assert(report.rows.length===12,'Complete performance matrix');
   element<HTMLButtonElement>('grid-toggle').click();
