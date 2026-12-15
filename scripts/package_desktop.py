@@ -63,7 +63,7 @@ def main():
         f"FOLYARI Desktop {version}\nCommit: {os.environ.get('GITHUB_SHA', 'local')}\n"
         "Unsigned development preview for Windows x64; Microsoft Edge WebView2 Runtime required.\n"
         "Extract and open FOLYARI.exe. No Rust, Node or terminal needed.\n"
-        "Login: Operator ID operator / Access Key demo. Esc returns or exits. The Atlas is a placeholder for the next milestone.\n"
+        "Login: Operator ID operator / Access Key demo. Esc returns or exits. Stellar Atlas: WASD/arrows, +/- or wheel, Q/E rotate, G/O layers, Space pause, [ ] speed.\n"
         "See LICENSE and third-party notices. Not an official game release.\n", encoding="utf-8")
 
 if __name__ == "__main__":

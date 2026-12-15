@@ -1,6 +1,7 @@
 import { tick } from 'svelte';
 import { confirmSmoke } from './foundation';
 import { sessionActive } from './session';
+import { readAtlas, controlAtlas } from './atlas';
 import { stars, paint } from '$lib/graphics/starfield';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -44,11 +45,29 @@ export async function smokeLogin(version: string, showFixture: () => void): Prom
   assert(key.value === '' && !await sessionActive(), 'Rejected login must clear key and session');
   enter('access-key', 'demo');
   element<HTMLFormElement>('login-form').requestSubmit();
-  await until(() => !!document.getElementById('atlas-stub') && !element<HTMLButtonElement>('end-session').disabled);
+  await until(() => !!document.getElementById('atlas-view') && !element<HTMLButtonElement>('end-session').disabled);
   assert(await sessionActive(), 'Successful native session');
+  await until(() => !!document.getElementById('body-2'));
+  assert(element<HTMLCanvasElement>('atlas-canvas').width > 0, 'Atlas raster');
+  element<HTMLButtonElement>('body-2').click();
+  await until(() => document.getElementById('selected-body')?.textContent === 'Hano-Folyari');
+  const view={width:800,height:600,x:0,y:0,zoom:1,azimuth:35,elevation:50};
+  await controlAtlas('pause');
+  const aFrame=await readAtlas(view);
+  const bFrame=await readAtlas({...view,azimuth:65,zoom:2});
+  assert(aFrame.paused && aFrame.seconds===bFrame.seconds,'Paused native snapshots');
+  assert(aFrame.bodies.length===3 && aFrame.orbits.length===3,'Three native bodies');
+  assert(aFrame.bodies.every(a=>bFrame.bodies.some(b=>a.id===b.id&&a.position.every((v,i)=>v===b.position[i]))),'Camera does not change model');
+  assert(aFrame.bodies.some(a=>bFrame.bodies.some(b=>a.id===b.id&&a.screen[0]!==b.screen[0])),'Camera changes projection');
+  let invalid=false;try{await readAtlas({...view,width:0});}catch{invalid=true;}
+  assert(invalid,'Invalid viewport rejected');
+  element<HTMLButtonElement>('grid-toggle').click();
+  await until(()=>element<HTMLButtonElement>('grid-toggle').getAttribute('aria-pressed')==='true');
   element<HTMLButtonElement>('end-session').click();
   await until(() => !!document.getElementById('login-form') && !element<HTMLButtonElement>('login-submit').disabled);
   assert(!await sessionActive(), 'Session ended in Rust');
+  let unauthorized=false;try{await readAtlas(view);}catch{unauthorized=true;}
+  assert(unauthorized,'Atlas requires an active demo session');
   assert(element<HTMLInputElement>('operator').value === '' && element<HTMLInputElement>('access-key').value === '', 'Fresh login fields');
 
   showFixture();

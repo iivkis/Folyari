@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod atlas;
+
 use folyari::{Foundation, session::DemoSession};
 use serde::Serialize;
 use std::{sync::Mutex, time::Instant};
@@ -8,7 +10,7 @@ use tauri::{AppHandle, State};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 struct Runtime {
     model: Mutex<(Foundation, Instant)>,
-    session: Mutex<DemoSession>,
+    session: Mutex<(DemoSession, Instant)>,
     smoke_test: bool,
 }
 
@@ -37,23 +39,37 @@ fn foundation_status(state: State<'_, Runtime>) -> Result<FoundationStatus, &'st
 #[tauri::command]
 fn initialize_session(state: State<'_, Runtime>, operator_id: String, access_key: String) -> Result<bool, &'static str> {
     let mut session = state.session.lock().map_err(|_| "Session unavailable")?;
-    Ok(session.initialize(&operator_id, &access_key))
+    let granted = session.0.initialize(&operator_id, &access_key);
+    session.1 = Instant::now();
+    Ok(granted)
 }
 
 #[tauri::command]
 fn end_session(state: State<'_, Runtime>) -> Result<(), &'static str> {
-    state.session.lock().map_err(|_| "Session unavailable")?.end();
+    state.session.lock().map_err(|_| "Session unavailable")?.0.end();
     Ok(())
 }
 
 #[tauri::command]
 fn session_active(state: State<'_, Runtime>) -> Result<bool, &'static str> {
-    Ok(state.session.lock().map_err(|_| "Session unavailable")?.active())
+    Ok(state.session.lock().map_err(|_| "Session unavailable")?.0.active())
 }
 
 #[tauri::command]
 fn close_app(app: AppHandle) {
     app.exit(0);
+}
+
+#[tauri::command]
+fn atlas_snapshot(state: State<'_, Runtime>, view: atlas::ViewRequest) -> Result<atlas::FrameDto, &'static str> {
+    let mut session = state.session.lock().map_err(|_| "Session unavailable")?;
+    atlas::snapshot(&mut session, view)
+}
+
+#[tauri::command]
+fn atlas_control(state: State<'_, Runtime>, action: String) -> Result<(), &'static str> {
+    let mut session = state.session.lock().map_err(|_| "Session unavailable")?;
+    atlas::control(&mut session, &action)
 }
 
 fn validate_smoke(enabled: bool, version: &str) -> Result<(), &'static str> {
@@ -74,8 +90,8 @@ fn confirm_smoke(app: AppHandle, state: State<'_, Runtime>, version: String) -> 
 fn main() {
     let smoke_test = std::env::args_os().skip(1).any(|arg| arg == "--foundation-smoke");
     tauri::Builder::default()
-        .manage(Runtime { model: Mutex::new((Foundation::default(), Instant::now())), smoke_test, session: Mutex::new(DemoSession::default()) })
-        .invoke_handler(tauri::generate_handler![foundation_status, confirm_smoke, initialize_session, end_session, session_active, close_app])
+        .manage(Runtime { model: Mutex::new((Foundation::default(), Instant::now())), smoke_test, session: Mutex::new((DemoSession::default(), Instant::now())) })
+        .invoke_handler(tauri::generate_handler![foundation_status, confirm_smoke, initialize_session, end_session, session_active, close_app, atlas_snapshot, atlas_control])
         .run(tauri::generate_context!())
         .expect("Desktop runtime failed");
 }

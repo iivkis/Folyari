@@ -7,7 +7,7 @@ try {
         throw 'Desktop login did not complete native smoke within 60 seconds'
     }
     if ($process.ExitCode -ne 42) { throw "Desktop smoke failed: $($process.ExitCode)" }
-    Write-Output 'Native WebView/IPC login, component and Canvas smoke passed'
+    Write-Output 'Native WebView/IPC login, spatial Atlas, component and Canvas smoke passed'
 } finally {
     if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
 }

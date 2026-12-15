@@ -1,6 +1,6 @@
 {
   "identifier": "main-local",
-  "description": "Local session and foundation IPC for the main window.",
+  "description": "Local session, Atlas and foundation IPC for the main window.",
   "windows": [
     "main"
   ],
@@ -10,6 +10,8 @@
     "allow-initialize-session",
     "allow-end-session",
     "allow-session-active",
-    "allow-close-app"
+    "allow-close-app",
+    "allow-atlas-snapshot",
+    "allow-atlas-control"
   ]
 }
