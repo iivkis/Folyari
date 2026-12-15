@@ -1,15 +1,15 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { readFoundation, type FoundationStatus } from '$lib/ipc/foundation';
-  import { initializeSession, endSession, closeApp } from '$lib/ipc/session';
-  import { smokeLogin } from '$lib/ipc/login-smoke';
-  import Button from '$lib/ui/Button.svelte';
-  import Field from '$lib/ui/Field.svelte';
-  import Panel from '$lib/ui/Panel.svelte';
-  import Status from '$lib/ui/Status.svelte';
-  import Preview from '$lib/ui/Preview.svelte';
-  import Starfield from '$lib/graphics/Starfield.svelte';
-  import Atlas from '$lib/graphics/Atlas.svelte';
+  import { readFoundation, type FoundationStatus } from '../lib/ipc/foundation';
+  import { initializeSession, endSession, closeApp } from '../lib/ipc/session';
+  import { smokeLogin } from '../lib/ipc/login-smoke';
+  import Button from '../lib/ui/Button.svelte';
+  import Field from '../lib/ui/Field.svelte';
+  import Panel from '../lib/ui/Panel.svelte';
+  import Status from '../lib/ui/Status.svelte';
+  import Preview from '../lib/ui/Preview.svelte';
+  import Starfield from '../lib/graphics/Starfield.svelte';
+  import Atlas from '../lib/graphics/Atlas.svelte';
 
   let foundation = $state<FoundationStatus | null>(null);
   let operator = $state('');

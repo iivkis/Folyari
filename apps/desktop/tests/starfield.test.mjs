@@ -22,8 +22,9 @@ test('DPI scaling and backing-store limits', () => {
 });
 
 test('fixed-time point raster uses integer 1/2-pixel primitives', () => {
+  /** @type {[string, number, number, number, number][]} */
   const calls = [];
-  const ctx = { fillStyle: '', imageSmoothingEnabled: true, fillRect(...rect) { calls.push([this.fillStyle, ...rect]); } };
+  const ctx = { fillStyle: '', imageSmoothingEnabled: true, fillRect(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h) { calls.push([this.fillStyle, x, y, w, h]); } };
   const field = stars(10);
   paint(ctx, 64,64,field,0);
   assert.equal(calls.length, 11);

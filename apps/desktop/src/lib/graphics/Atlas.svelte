@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { readAtlas,controlAtlas,type Frame,type Control } from '$lib/ipc/atlas';
+  import { readAtlas,controlAtlas,type Frame,type Control } from '../ipc/atlas';
   import { stars,rasterSize } from './starfield';
   import { paintAtlas,pick } from './atlas';
-  import Button from '$lib/ui/Button.svelte';
-  import Status from '$lib/ui/Status.svelte';
-  import Diagnostics from '$lib/ui/Diagnostics.svelte';
+  import Button from '../ui/Button.svelte';
+  import Status from '../ui/Status.svelte';
+  import Diagnostics from '../ui/Diagnostics.svelte';
   import { Samples } from './metrics';
   let { leave,busy }:{leave:()=>void|Promise<void>;busy:boolean}=$props();
   let canvas:HTMLCanvasElement;

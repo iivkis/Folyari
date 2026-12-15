@@ -2,8 +2,8 @@ import { tick } from 'svelte';
 import { confirmSmoke } from './foundation';
 import { sessionActive } from './session';
 import { readAtlas, controlAtlas } from './atlas';
-import { stars, paint } from '$lib/graphics/starfield';
-import { renderExperiments } from '$lib/graphics/benchmark';
+import { stars, paint } from '../graphics/starfield';
+import { renderExperiments } from '../graphics/benchmark';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);

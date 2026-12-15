@@ -3,7 +3,7 @@ import { paint,type Star } from './starfield.ts';
 
 /** In the orthographic view, ray/sphere intersection maps to a disc hit.
  * Choose the visible silhouette in reverse painter order. */
-export function pick(bodies:readonly Body[],x:number,y:number):number|undefined{
+export function pick(bodies:readonly Pick<Body,'id'|'screen'|'screenRadius'>[],x:number,y:number):number|undefined{
   for(let i=bodies.length-1;i>=0;i--){
     const b=bodies[i];if(Math.hypot(x-b.screen[0],y-b.screen[1])<=b.screenRadius)return b.id;
   }
@@ -17,7 +17,7 @@ export function clip(a:Point,b:Point,w:number,h:number):[Point,Point]|undefined{
   }
   return [[a[0]+lo*dx,a[1]+lo*dy],[a[0]+hi*dx,a[1]+hi*dy]];
 }
-export function line(ctx:CanvasRenderingContext2D,a:Point,b:Point,w:number,h:number):void{
+export function line(ctx:Pick<CanvasRenderingContext2D,'fillRect'>,a:Point,b:Point,w:number,h:number):void{
   const c=clip(a,b,w,h);if(!c)return;
   let [x,y]=c[0].map(Math.round);const [ex,ey]=c[1].map(Math.round);
   const dx=Math.abs(ex-x),dy=-Math.abs(ey-y),sx=x<ex?1:-1,sy=y<ey?1:-1;

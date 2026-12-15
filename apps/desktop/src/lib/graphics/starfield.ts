@@ -13,7 +13,7 @@ export function rasterSize(width: number, height: number, dpr: number): [number,
   return [Math.max(1, Math.floor(width * scale)), Math.max(1, Math.floor(height * scale))];
 }
 
-export function paint(ctx: CanvasRenderingContext2D, width: number, height: number, field: Star[], seconds: number): void {
+export function paint(ctx: Pick<CanvasRenderingContext2D, 'fillStyle' | 'fillRect' | 'imageSmoothingEnabled'>, width: number, height: number, field: Star[], seconds: number): void {
   ctx.fillStyle = '#080d15';
   ctx.fillRect(0, 0, width, height);
   ctx.imageSmoothingEnabled = false;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Stats } from '$lib/graphics/metrics';
+  import type { Stats } from '../graphics/metrics';
   let { scene,interval,prepare,render,ipc,update,projection,width,height,bufferWidth,bufferHeight,dpr,objects,zoom,close }:{
     scene:string;interval:Stats|null;prepare:Stats|null;render:Stats|null;ipc:Stats|null;update:Stats|null;projection:Stats|null;
     width:number;height:number;bufferWidth:number;bufferHeight:number;dpr:number;objects:number|null;zoom:number|null;close:()=>void;
