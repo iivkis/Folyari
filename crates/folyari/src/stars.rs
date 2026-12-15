@@ -27,15 +27,20 @@ fn positions(view: Viewport, elapsed: f64) -> (Vec<Point>, Vec<Point>) {
 pub fn render(screen: &mut Screen<'_, '_>, elapsed: f64) {
     let area = screen.area();
     let Some(view) = Viewport::fit(area, 1.0, 2.0) else { return; };
-    let (faint, bright) = positions(view, elapsed);
     let mut canvas = Canvas::new(view, Marker::Braille);
+    add_layers(&mut canvas, view, elapsed);
+    screen.canvas(area, &canvas);
+}
+
+/// Shared decorative background, not part of the simulated star system.
+pub fn add_layers(canvas: &mut Canvas, view: Viewport, elapsed: f64) {
+    let (faint, bright) = positions(view, elapsed);
     let mut background = Layer::default();
     background.push(Primitive::Points { points: faint, color: Color::DarkGray });
     canvas.push(background);
     let mut highlights = Layer::default();
     highlights.push(Primitive::Points { points: bright, color: Color::White });
     canvas.push(highlights);
-    screen.canvas(area, &canvas);
 }
 
 #[cfg(test)]

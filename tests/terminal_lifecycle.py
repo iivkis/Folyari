@@ -116,6 +116,19 @@ class TerminalLifecycle(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn(b"demo", output)
 
+    def test_atlas_pause_and_session_clearing(self):
+        code, output = self.exercise([APP], actions=(
+            (b"LOGIN", b"operator\tdemo\r"),
+            (b"Granted", b" "),
+            (b"PAUSED", b"\x1b"),
+            (b"LOGIN", b"\r"),
+            (b"Denied", b"\x1b"),
+        ))
+        self.assertEqual(code, 0)
+        self.assertIn(b"STELLAR", output)
+        self.assertIn(b"PAUSED", output)
+        self.assertNotIn(b"demo", output)
+
     def test_update_error(self):
         code, output = self.exercise([PROBE, "error"])
         self.assertNotEqual(code, 0)

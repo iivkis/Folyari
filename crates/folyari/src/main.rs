@@ -1,5 +1,6 @@
 mod login;
-mod session;
+mod atlas;
+mod world;
 mod stars;
 
 fn main() -> std::io::Result<()> {

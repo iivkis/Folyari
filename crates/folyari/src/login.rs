@@ -4,7 +4,7 @@ use engine::time::Clock;
 use engine::{Event, KeyCode, KeyEventKind, MouseButton, MouseEventKind, Scene, Screen, Transition,
     ui::{Button, Field, Focus, Rect, Theme, Tone, centered, hit}};
 
-use crate::{session::Session, stars};
+use crate::{atlas::Atlas, stars};
 
 const SUBMIT: Button<'static> = Button::new("Initialize Session");
 
@@ -46,7 +46,7 @@ impl Login {
         let valid = self.operator.value() == "operator" && self.key.value() == "demo";
         self.key.clear();
         if valid {
-            Transition::Switch(Box::new(Session::default()))
+            Transition::Switch(Box::new(Atlas::default()))
         } else {
             self.denied = true;
             self.focus.select(1);
