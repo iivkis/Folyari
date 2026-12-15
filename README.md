@@ -14,7 +14,14 @@ The accepted TUI prototype v0.1.0 is historical: [source and final acceptance](h
 
 The current milestone is Desktop Foundation v0.1.1, under automated acceptance. Rust engine → FOLYARI domain → Tauri host (dependency direction is host to domain to engine); Svelte 5/SvelteKit/TypeScript provides the bundled frontend. Only local foundation IPC is implemented. No Login, UI Kit, pixel renderer or Atlas in this initial desktop milestone.
 
-Development only on `dev`. Windows x64 preview requires WebView2 Runtime. It is an unsigned development artifact, not an official release. No terminal, Node or Rust is needed to run it. CI builds the artifact after automated tests. The GUI uses static local assets; no server or blockchain. Future milestone v0.2.0 retains high-density 2D pixel art on Canvas with a modern UI Kit.
+Development only on `dev`. The service branch `build/dev` is a fast-forward snapshot of a selected dev commit, not a second development branch. Windows x64 preview requires WebView2 Runtime. It is an unsigned development artifact, not an official release. No terminal, Node or Rust is needed to run it. The lightweight Desktop CI runs on dev pushes and PRs. Windows tests, Clippy, release compilation, native IPC smoke and packaging run separately on pushes to build/dev. The Windows workflow requires successful dev CI for the exact source SHA. The GUI uses static local assets; no server or blockchain. Future milestone v0.2.0 retains high-density 2D pixel art on Canvas with a modern UI Kit.
+
+### Development preview workflow
+
+- Develop and commit exclusively on `dev`; wait for its base CI to pass for the selected SHA.
+- To request a downloadable Windows preview, advance `build/dev` to that SHA without a merge commit or force push. For example, after fetching the repository and verifying CI: `git push origin <verified-dev-sha>:refs/heads/build/dev`.
+- Download the ZIP from [Windows Development Build](https://github.com/iivkis/Folyari/actions/workflows/build-windows.yml?query=branch%3Abuild%2Fdev). Development can continue on dev independently.
+- Technical milestone acceptance requires both successful dev CI and Windows build/test/smoke for the same SHA. A green dev-only run does not imply Windows acceptance.
 
 ### Build prerequisites and commands
 
