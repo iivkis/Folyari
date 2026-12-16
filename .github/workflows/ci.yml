@@ -45,6 +45,7 @@ jobs:
           python3 tests/dependency_contract.py
           python3 -m py_compile tests/desktop_e2e.py tests/visual_evidence.py
           python3 -m unittest discover -s tests -p test_visual_evidence.py
+          python3 -m unittest discover -s tests -p test_visual_regression.py
       - name: Static frontend validation
         working-directory: apps/desktop
         run: |

@@ -78,6 +78,9 @@ jobs:
       - name: Verify native screenshot coverage and manifest
         if: ${{ !cancelled() && steps.visual.outcome == 'success' }}
         run: python tests/visual_evidence.py target/desktop-evidence
+      - name: Compare native screenshots with reference palette/layout
+        if: ${{ !cancelled() && steps.visual.outcome == 'success' }}
+        run: python tests/visual_regression.py target/desktop-evidence
       - name: Upload desktop test evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
