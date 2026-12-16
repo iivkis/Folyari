@@ -75,7 +75,10 @@ impl Factor {
                 scaled[j*n+i] = v;
             }
         }
-        let norm = (0..n).map(|i| sum(scaled[i*n..(i+1)*n].iter().map(|x| x.abs()))).fold(0.0, f64::max);
+        let mut norm: f64 = 0.0;
+        for row in scaled.chunks_exact(n) {
+            norm = norm.max(finite(sum(row.iter().map(|x| x.abs())))?);
+        }
         let mut lower = vec![0.0; n*n];
         for i in 0..n {
             for j in 0..=i {
@@ -100,7 +103,10 @@ impl Factor {
             for (row, value) in row_sums.iter_mut().zip(col) { row.add(value.abs()); }
             rhs[i] = 0.0;
         }
-        let inverse_norm = row_sums.into_iter().map(Sum::get).fold(0.0, f64::max);
+        let mut inverse_norm: f64 = 0.0;
+        for row in row_sums {
+            inverse_norm = inverse_norm.max(finite(row.get())?);
+        }
         factor.condition = finite(norm*inverse_norm)?;
         if factor.condition > p::CONDITION_LIMIT {
             return Err(DcError::IllConditioned { estimate: factor.condition });

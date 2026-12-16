@@ -45,6 +45,16 @@ fn verify(report:&DcReport) {
         }
     }
     close(report.emf_power.get(),report.internal_loss.get()+report.load_loss.get(),p::ABS_POWER);
+    // Independent terminal form of Tellegen: signed sum of v * i_out.
+    // The production audit instead uses the physical emf and I^2 R losses.
+    let mut terminal_sum=0.0;
+    let mut terminal_scale=0.0;
+    for b in &report.branches {
+        let term=b.voltage.get()*b.current.get()*if b.emf.is_some(){-1.0}else{1.0};
+        terminal_sum+=term;
+        terminal_scale+=term.abs();
+    }
+    assert!(terminal_sum.abs()<=p::ABS_POWER+p::REL_TOLERANCE*terminal_scale);
     assert!(report.power_balance.residual.abs()<=p::ABS_POWER+p::REL_TOLERANCE*report.power_balance.scale);
     assert!(report.budget.compile_operations<=p::OPERATIONS);
     assert!(report.budget.solve_operations<=p::OPERATIONS);
@@ -182,4 +192,27 @@ fn w1a_p01_maximum_component_and_empty() {
     verify(&r);
     assert_eq!(r.nodes.len(),128);
     close(voltage(&r,1),6.0,p::ABS_VOLTAGE);
+}
+
+#[test]
+fn w1_v19_condition_warning_and_pivot_fixture() {
+    // Measured scaled condition, not inferred solely from R spread.
+    let m=model(&[0,1,2],&[(10,1,2,1.0),(12,2,0,1e9)],&[]);
+    let r=CompiledDc::compile(&m).unwrap().solve_initial().unwrap();
+    verify(&r);
+    let d=r.components[0].linear.unwrap();
+    assert!(d.condition_warning);
+    assert!(d.condition_estimate>p::CONDITION_WARNING && d.condition_estimate<=p::CONDITION_LIMIT);
+    assert!(r.nodes.iter().all(|n|n.potential.get()==0.0));
+}
+
+#[test]
+fn w1a_rejects_output_power_cap() {
+    // Thevenin short circuits are real self-loop branch losses.
+    // Each individual branch is legal, but aggregate power exceeds P01.
+    let sources:Vec<_>=(0..32).map(|id|(id,0,0,1e4,1e-6)).collect();
+    let m=model(&[0],&[],&sources);
+    let before=m.initial_state().clone();
+    assert_eq!(CompiledDc::compile(&m).unwrap().solve_initial().unwrap_err(),DcError::OutputRange("power"));
+    assert_eq!(m.initial_state(),&before);
 }

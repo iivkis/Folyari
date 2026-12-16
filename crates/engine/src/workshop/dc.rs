@@ -111,10 +111,6 @@ fn power(v: f64) -> Result<Power, DcError> {
     Power::new(bound(v, p::SOLVED_POWER, "power")?).map_err(|_| DcError::NonFinite("power"))
 }
 
-fn total_power(v: f64) -> Result<Power, DcError> {
-    Power::new(v).map_err(|_| DcError::NonFinite("total power"))
-}
-
 fn within(b: Balance, absolute: f64) -> bool {
     b.residual.is_finite() && b.scale.is_finite() && b.residual.abs() <= absolute+p::REL_TOLERANCE*b.scale
 }
@@ -183,11 +179,9 @@ impl<'a> CompiledDc<'a> {
             let n = members.len()-1;
             let factor = if n == 0 { None } else {
                 let mut entries = vec![Sum::default();n*n];
-                for b in branches.iter().filter(|b| component_of[b.a]==index && component_of[b.b]==index) {
+                for b in branches.iter().filter(|b| members.binary_search(&b.a).is_ok()) {
                     if b.a == b.b { continue; }
-                    // component_of entries for future groups are not initialized yet;
-                    // membership is explicit and avoids including any other group.
-                    if members.binary_search(&b.a).is_err() || members.binary_search(&b.b).is_err() { continue; }
+                    // Connectivity construction guarantees both ends are in this component.
                     let a = local_of[b.a];
                     let z = local_of[b.b];
                     let g = b.resistance.recip();
@@ -285,8 +279,8 @@ impl<'a> CompiledDc<'a> {
         }
         let balance=global.result();
         if !within(balance,p::ABS_POWER) {return Err(DcError::PowerBalance {reference:None,residual:balance.residual,scale:balance.scale});}
-        Ok(DcReport {nodes,branches,components,emf_power:total_power(emf_total.get())?,
-            internal_loss:total_power(int_total.get())?,load_loss:total_power(load_total.get())?,
+        Ok(DcReport {nodes,branches,components,emf_power:power(emf_total.get())?,
+            internal_loss:power(int_total.get())?,load_loss:power(load_total.get())?,
             power_balance:balance,budget:self.budget})
     }
 }

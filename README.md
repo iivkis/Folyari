@@ -22,6 +22,10 @@ Workshop W0 provides dependency-free typed physical quantities, P01 model/state 
 
 Run `cargo run -p folyari --bin workshop -- validate crates/folyari/tests/fixtures/workshop/model.json` or `cargo run -p folyari --bin workshop -- reachability crates/folyari/tests/fixtures/workshop/reachability.json --out target/workshop-report`. The input is capped at 256 KiB and JSON nesting at 16; the CLI rejects unknown fields, duplicates, unknown versions and invalid references. Reachability writes `report.json` to the specified directory. Exit codes: 0 success, 2 invalid input, 3 structural refusal, 4 budget exceeded, 5 I/O. The `run` solver command belongs to W1.
 
+### Workshop W1a — static DC
+
+Run `cargo run -p folyari --bin workshop -- dc crates/folyari/tests/fixtures/workshop/model.json --out target/dc-report`. The report contains relative node potentials, resistor/source currents in their specified orientations, physical Thevenin losses, KCL and Tellegen residuals, numerical diagnostics and conservative P01 work limits. The full original network is solved; reduction plans are not executed until W1d. No time, energy stores or thermal state advance. The bounded SPD experiment uses dependency-free dense Cholesky with Jacobi scaling, cached factors and condition estimates, not a general linear-algebra library. The `run` command, event integration and heat solver remain future W1 slices.
+
 ### Model Lab (visual experiment)
 
 By owner decision, Study 02, the final artistic model standard, the industrial sample GLB round-trip and additional hardware/physical HiDPI investigations are deferred to Genesis & Visual Binding. The current Model Lab remains an experimental prototype. Technical dependency evidence is not a legal opinion.
@@ -73,7 +77,3 @@ The development preview includes machine-readable locked dependency evidence, or
 FOLYARI is source available under the [FOLYARI Source Available License (FSAL v1.0)](LICENSE), not an OSI open-source license. Third-party dependencies retain their own licenses. The public game world, authoritative global time, contract language, economy and Solana integration are future goals.
 
 F3 additionally reports Three.js draw calls, triangles, allocated textures and the reported adapter. Submission time is not GPU execution time.
-
-### Workshop W1a — static DC
-
-Run `cargo run -p folyari --bin workshop -- dc crates/folyari/tests/fixtures/workshop/model.json --out target/dc-report`. The report contains relative node potentials, resistor/source currents in their specified orientations, physical Thevenin losses, KCL and Tellegen residuals, numerical diagnostics and conservative P01 work limits. The full original network is solved; reduction plans are not executed until W1d. No time, energy stores or thermal state advance. The bounded SPD experiment uses dependency-free dense Cholesky with Jacobi scaling, cached factors and condition estimates, not a general linear-algebra library. The `run` command, event integration and heat solver remain future W1 slices.

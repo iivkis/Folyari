@@ -67,3 +67,25 @@ fn w1a_dc_cli_report() {
     assert_eq!(json["nodes"].as_array().unwrap().len(),2);
     assert_eq!(json["branches"].as_array().unwrap().len(),2);
 }
+
+#[test]
+fn w1a_dc_cli_numeric_refusal_is_not_success() {
+    let t=Temp::new();
+    let model=t.0.join("ill_conditioned.json");
+    let mut json:serde_json::Value=serde_json::from_slice(include_bytes!("fixtures/workshop/model.json")).unwrap();
+    json["nodes"]=serde_json::json!([0,1,2]);
+    json["sources"]=serde_json::json!([]);
+    json["resistors"]=serde_json::json!([
+        {"id":10,"a":1,"b":2,"resistance_ohm":1e-5,"heat_to":{"body":1}},
+        {"id":11,"a":2,"b":0,"resistance_ohm":1e9,"heat_to":{"body":1}}
+    ]);
+    fs::write(&model,serde_json::to_vec(&json).unwrap()).unwrap();
+    let out=t.0.join("failure");
+    let result=Command::new(env!("CARGO_BIN_EXE_workshop")).arg("dc").arg(&model).arg("--out").arg(&out).output().unwrap();
+    assert_eq!(result.status.code(),Some(3));
+    let report:serde_json::Value=serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["status"],"error");
+    assert_eq!(report["exit_code"],3);
+    let reason=report["error"].as_str().unwrap();
+    assert!(reason.contains("IllConditioned")||reason.contains("NonPositivePivot"),"{reason}");
+}
