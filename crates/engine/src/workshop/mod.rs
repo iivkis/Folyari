@@ -1,0 +1,7 @@
+//! Independent headless Workshop foundations (W0).
+//!
+//! This is an experimental engineering model, not canonical FOLYARI physics.
+pub mod quantities;
+pub mod reachability;
+
+pub use quantities::*;
