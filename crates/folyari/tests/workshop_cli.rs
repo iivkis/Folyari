@@ -40,7 +40,7 @@ fn w0_cli_validate_reachability_and_failures() {
     fs::write(&bad, vec![b' '; 256 * 1024 + 1]).unwrap();
     let result = Command::new(bin).arg("validate").arg(&bad).output().unwrap();
     assert_eq!(result.status.code(), Some(4));
-    let bytes = fs::read_to_string(&reach).unwrap().replace("\"initial\": 3", "\"initial\": 2");
+    let bytes = fs::read_to_string(&reach).unwrap().replace("\"initial\": 3", "\"initial\": 2").replace("\"quantity\": 2", "\"quantity\": 3");
     fs::write(&bad, bytes).unwrap();
     let fail = t.0.join("failure");
     let result = Command::new(bin).arg("reachability").arg(&bad).arg("--out").arg(&fail).output().unwrap();

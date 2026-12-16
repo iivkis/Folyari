@@ -327,6 +327,6 @@ mod tests {
         assert_eq!(result["reachable"], json!([1, 2]));
         assert_eq!(result["resources"], json!({"1":1,"2":1}));
         let source = std::str::from_utf8(REACH).unwrap();
-        assert_eq!(reachability(source.replace("\"initial\": 3", "\"initial\": 2").as_bytes()).unwrap_err().0, 3);
+        assert_eq!(reachability(source.replace("\"initial\": 3", "\"initial\": 2").replace("\"quantity\": 2", "\"quantity\": 3").as_bytes()).unwrap_err().0, 3);
     }
 }
