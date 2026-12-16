@@ -10,7 +10,7 @@ metadata = json.loads(subprocess.check_output(
 packages = {p["name"]: p for p in metadata["packages"]}
 assert set(packages) == {"engine", "folyari", "folyari-desktop"}
 assert not packages["engine"]["dependencies"]
-assert {d["name"] for d in packages["folyari"]["dependencies"]} == {"engine"}
+assert {d["name"] for d in packages["folyari"]["dependencies"]} == {"engine", "serde", "serde_json"}
 assert {d["name"] for d in packages["folyari-desktop"]["dependencies"]} == {"folyari", "serde", "tauri", "tauri-build"}
 for package in packages.values():
     assert package["version"] == "0.1.4"

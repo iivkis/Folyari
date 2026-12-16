@@ -8,3 +8,7 @@ publish.workspace = true
 
 [dependencies]
 engine.workspace = true
+
+# Existing locked serde packages; used only by the headless authoring binary.
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"

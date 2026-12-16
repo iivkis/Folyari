@@ -5,12 +5,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const MAX_CAPABILITIES: usize = 128;
-pub const MAX_RULES: usize = 256;
-pub const MAX_PROCESSES: usize = 256;
-pub const MAX_RESOURCES: usize = 128;
-pub const MAX_TRACE: usize = 1024;
-pub const MAX_TERMS: usize = 32;
+pub use super::profile::{
+    CAPABILITIES as MAX_CAPABILITIES, PROCESSES as MAX_PROCESSES,
+    RESOURCES as MAX_RESOURCES, RULES as MAX_RULES, TERMS as MAX_TERMS,
+    TRACE as MAX_TRACE,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {

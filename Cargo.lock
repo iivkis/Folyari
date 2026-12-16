@@ -761,6 +761,8 @@ name = "folyari"
 version = "0.1.4"
 dependencies = [
  "engine",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

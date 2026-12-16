@@ -18,7 +18,9 @@ Development only on `dev`. The service branch `build/dev` is a fast-forward snap
 
 ### Workshop W0 (in progress)
 
-The first increment introduces dependency-free typed physical quantities and bounded abstract capability reachability/resource traces in `engine::workshop`. This is not a physical solver, canonical technology tree or DSL. Model/state validation, bounded JSON authoring and the headless CLI remain to be implemented before W0 acceptance. W1 is not started. The existing Linux CI builds and tests the engine, including compile-fail doctests; no Windows build is requested for this headless-only increment.
+Workshop W0 provides dependency-free typed physical quantities, P01 model/state validation, bounded abstract capability reachability/resource traces in `engine::workshop`, and strict JSON authoring through the headless `workshop` binary in `folyari`. This is not a physical solver, canonical technology tree or DSL. W0 acceptance requires exact-SHA Linux CI and review of W0-V01–04. The P01 solver budgets are declared for W1, not yet exercised by a solver. W1 is not started. The existing Linux CI builds and tests the engine, including compile-fail doctests; no Windows build is requested for this headless-only increment.
+
+Run `cargo run -p folyari --bin workshop -- validate crates/folyari/tests/fixtures/workshop/model.json` or `cargo run -p folyari --bin workshop -- reachability crates/folyari/tests/fixtures/workshop/reachability.json --out target/workshop-report`. The input is capped at 256 KiB and JSON nesting at 16; the CLI rejects unknown fields, duplicates, unknown versions and invalid references. Reachability writes `report.json` to the specified directory. Exit codes: 0 success, 2 invalid input, 3 structural refusal, 4 budget exceeded, 5 I/O. The `run` solver command belongs to W1.
 
 ### Model Lab (visual experiment)
 

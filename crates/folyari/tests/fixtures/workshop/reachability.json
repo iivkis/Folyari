@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "capabilities": [
+    1,
+    2,
+    3
+  ],
+  "initial": [
+    1
+  ],
+  "rules": [
+    {
+      "id": 1,
+      "requires": [
+        1
+      ],
+      "provides": [
+        2
+      ]
+    },
+    {
+      "id": 2,
+      "requires": [
+        2
+      ],
+      "provides": [
+        1
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": 1,
+      "initial": 3
+    },
+    {
+      "id": 2,
+      "initial": 0
+    }
+  ],
+  "processes": [
+    {
+      "id": 7,
+      "requires": [
+        2
+      ],
+      "consumes": [
+        {
+          "resource": 1,
+          "quantity": 2
+        }
+      ],
+      "produces": [
+        {
+          "resource": 2,
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "trace": [
+    7
+  ]
+}
