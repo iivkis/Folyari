@@ -132,11 +132,11 @@ impl Factor {
         let n = self.n;
         let mut r = Vec::with_capacity(n);
         let mut componentwise: f64 = 0.0;
-        for i in 0..n {
+        for (i, &bi) in rhs.iter().enumerate() {
             let row = &self.scaled[i*n..(i+1)*n];
             let ax = sum(row.iter().zip(x).map(|(a,b)| a*b));
-            let ri = finite(rhs[i]-ax)?;
-            let denom = finite(rhs[i].abs()+sum(row.iter().zip(x).map(|(a,b)| (a*b).abs())))?;
+            let ri = finite(bi-ax)?;
+            let denom = finite(bi.abs()+sum(row.iter().zip(x).map(|(a,b)| (a*b).abs())))?;
             componentwise = componentwise.max(ratio(ri.abs(), denom)?);
             r.push(ri);
         }
