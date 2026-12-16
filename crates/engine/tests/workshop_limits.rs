@@ -219,3 +219,45 @@ fn w0_v02_reachability_caps() {
         }, field);
     }
 }
+
+#[test]
+fn w0_v02_numeric_lower_rejections_and_zero_conductance() {
+    let mut m = valid();
+    m.sources.push(source(1));
+    m.bodies.push(body(1));
+    m.reservoirs.push(Reservoir { id: ReservoirId::new(0), temperature: AbsoluteTemperature::new(1.0).unwrap() });
+    m.thermal_links.push(ThermalLink { id: 0, body: BodyId::new(0), to: HeatTo::Body(BodyId::new(1)),
+        conductance: ThermalConductance::new(0.0).unwrap() });
+    assert!(m.clone().validate(steps()).is_ok());
+    let mut bad = m.clone();
+    bad.resistors[0].resistance = Resistance::new(p::RESISTANCE.0 / 2.0).unwrap();
+    assert_eq!(bad.validate(steps()).unwrap_err(), ValidationError::Range("resistance"));
+    let mut bad = m.clone();
+    bad.sources[0].internal_resistance = Resistance::new(p::RESISTANCE.1 + 1.0).unwrap();
+    assert_eq!(bad.validate(steps()).unwrap_err(), ValidationError::Range("internal resistance"));
+    let mut bad = m.clone();
+    bad.sources[0].emf = Voltage::new(-1.0).unwrap();
+    assert_eq!(bad.validate(steps()).unwrap_err(), ValidationError::Range("emf"));
+    let mut bad = m.clone();
+    bad.sources[0].supply = Supply::Finite(Energy::new(-1.0).unwrap());
+    assert_eq!(bad.validate(steps()).unwrap_err(), ValidationError::Range("source store"));
+    let mut bad = m.clone();
+    bad.bodies[0].capacity = HeatCapacity::new(p::CAPACITY.0 / 2.0).unwrap();
+    assert_eq!(bad.validate(steps()).unwrap_err(), ValidationError::Range("capacity"));
+    let mut bad = m.clone();
+    bad.bodies[0].initial_temperature = AbsoluteTemperature::new(0.5).unwrap();
+    assert_eq!(bad.validate(steps()).unwrap_err(), ValidationError::Range("body temperature"));
+    let mut bad = m.clone();
+    bad.reservoirs[0].temperature = AbsoluteTemperature::new(0.5).unwrap();
+    assert_eq!(bad.validate(steps()).unwrap_err(), ValidationError::Range("reservoir temperature"));
+    let mut bad = m.clone();
+    bad.thermal_links[0].conductance = ThermalConductance::new(p::THERMAL_CONDUCTANCE.0 / 2.0).unwrap();
+    assert_eq!(bad.validate(steps()).unwrap_err(), ValidationError::Range("thermal conductance"));
+    assert_eq!(m.clone().validate(vec![StepRequest { duration: Duration::new(p::DURATION.0 / 2.0).unwrap(), repeat: 1 }]).unwrap_err(), ValidationError::Range("duration"));
+    assert!(m.clone().validate(vec![StepRequest { duration: Duration::new(p::DURATION.1).unwrap(), repeat: p::MACRO_STEPS }]).is_ok());
+    let many = vec![StepRequest { duration: Duration::new(p::DURATION.0).unwrap(), repeat: 1 }; p::MACRO_STEPS as usize];
+    assert!(m.clone().validate(many.clone()).is_ok());
+    let mut above = many;
+    above.push(steps()[0]);
+    assert_eq!(m.validate(above).unwrap_err(), ValidationError::BudgetExceeded("steps"));
+}

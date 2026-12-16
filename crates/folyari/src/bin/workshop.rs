@@ -222,10 +222,14 @@ fn reachability(bytes: &[u8]) -> Result<Value> {
         "resources": report.resources}))
 }
 
+fn check_report_size(len: usize) -> Result<()> {
+    if len > p::REPORT_BYTES { Err(budget("report bytes")) } else { Ok(()) }
+}
+
 fn write_report(directory: &Path, report: &Value) -> Result<()> {
     let mut bytes = serde_json::to_vec_pretty(report).map_err(|e| invalid(e.to_string()))?;
     bytes.push(b'\n');
-    if bytes.len() > p::REPORT_BYTES { return Err(budget("report bytes")); }
+    check_report_size(bytes.len())?;
     fs::create_dir_all(directory).map_err(io_error)?;
     // Refuse to overwrite an existing report, including stale success evidence.
     let mut file = fs::OpenOptions::new().write(true).create_new(true).open(directory.join("report.json")).map_err(io_error)?;
@@ -319,6 +323,21 @@ mod tests {
         let source = std::str::from_utf8(MODEL).unwrap();
         assert!(validate(source.replace("\"repeat\": 1", "\"repeat\": 10000").as_bytes()).is_ok());
         assert_eq!(validate(source.replace("\"repeat\": 1", "\"repeat\": 10001").as_bytes()).unwrap_err().0, 4);
+    }
+
+    #[test]
+    fn w0_v01_named_fields_and_w0_v02_report_cap() {
+        assert!(check_report_size(p::REPORT_BYTES).is_ok());
+        assert_eq!(check_report_size(p::REPORT_BYTES + 1).unwrap_err().0, 4);
+        assert_eq!(validate(b"[]").unwrap_err().0, 2);
+        assert_eq!(validate(b"{}").unwrap_err().0, 2);
+        assert_eq!(validate(&[0xff]).unwrap_err().0, 2);
+        let mut shape: Value = serde_json::from_slice(MODEL).unwrap();
+        shape["bodies"][0] = json!([1, 100.0, 300.0]);
+        assert_eq!(validate(&serde_json::to_vec(&shape).unwrap()).unwrap_err().0, 2);
+        let mut shape: Value = serde_json::from_slice(MODEL).unwrap();
+        shape["resistors"][0]["extra"] = json!(1);
+        assert_eq!(validate(&serde_json::to_vec(&shape).unwrap()).unwrap_err().0, 2);
     }
 
     #[test]
