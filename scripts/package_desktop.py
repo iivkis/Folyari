@@ -1,24 +1,17 @@
-"""Package the unsigned GUI development preview with available dependency notices."""
+"""Package the unsigned GUI development preview and locked dependency evidence."""
 import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+from dependency_evidence import rust_evidence, npm_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "apps/desktop"
 TARGET = "x86_64-pc-windows-msvc"
 SOURCE = ROOT / "target" / TARGET / "debug" / "folyari-desktop.exe"
 OUTPUT = ROOT / "target" / "desktop-preview"
-
-def notices(source, destination):
-    destination.mkdir(parents=True, exist_ok=True)
-    files = [p for p in source.iterdir() if p.is_file() and p.name.upper().startswith(
-        ("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT", "UNLICENSE"))]
-    for path in files:
-        shutil.copy2(path, destination / path.name)
-    return ", ".join(sorted(p.name for p in files)) or "see upstream"
 
 def main():
     if OUTPUT.exists():
@@ -29,37 +22,30 @@ def main():
     assert data[:2] == b"MZ" and data[pe:pe+6] == b"PE\0\0\x64\x86"
     shutil.copy2(SOURCE, OUTPUT / "FOLYARI.exe")
     shutil.copy2(ROOT / "LICENSE", OUTPUT / "LICENSE")
-    rows = []
-    # Cargo emits UTF-8 JSON, regardless of the Windows ANSI code page.
     meta = json.loads(subprocess.check_output(
         ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", TARGET],
         cwd=ROOT, encoding="utf-8"))
-    version = next(p["version"] for p in meta["packages"] if p["name"] == "folyari-desktop" and p["id"] in meta["workspace_members"])
-    for p in meta["packages"]:
-        if p["id"] in meta["workspace_members"]:
-            continue
-        name = f"{p['name']}-{p['version']}"
-        source = Path(p["manifest_path"]).parent
-        destination = OUTPUT / "third-party" / "rust" / name
-        copied = notices(source, destination)
-        if p["license_file"]:
-            file = source / p["license_file"]
-            if file.is_file():
-                shutil.copy2(file, destination / file.name)
-        rows.append(f"Rust {name} | {p['license'] or p['license_file']} | {copied} | {p['repository'] or 'https://crates.io/crates/' + p['name']}")
-    lock = json.loads((APP / "package-lock.json").read_text(encoding="utf-8"))
-    for rel in sorted(lock["packages"]):
-        if not rel:
-            continue
-        source = APP / rel
-        if not (source / "package.json").is_file():
-            continue
-        p = json.loads((source / "package.json").read_text(encoding="utf-8"))
-        copied = notices(source, OUTPUT / "third-party" / "npm" / rel)
-        if p.get('name') == 'three':
-            assert p.get('license') == 'MIT' and copied != 'see upstream', 'Three.js MIT notice missing'
-        rows.append(f"npm {p.get('name')} {p.get('version')} | {p.get('license', 'see upstream')} | {copied}")
-    (OUTPUT / "THIRD-PARTY.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    version = next(p["version"] for p in meta["packages"]
+                   if p["name"] == "folyari-desktop" and p["id"] in meta["workspace_members"])
+    rust, rust_errors = rust_evidence(meta, ROOT / "Cargo.lock", OUTPUT)
+    npm, npm_errors = npm_evidence(APP, OUTPUT)
+    records = rust + npm
+    errors = rust_errors + npm_errors
+    evidence = {"schema": 1, "source_sha": os.environ.get("GITHUB_SHA", "local"),
+                "target": TARGET, "status": "incomplete" if errors else "evidence-collected",
+                "limitations": "Conservative Cargo resolution and Vite client dependency report; not a legal opinion or a binary-level SBOM.",
+                "records": records, "errors": errors}
+    (OUTPUT / "DEPENDENCY-EVIDENCE.json").write_text(
+        json.dumps(evidence, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    lines = ["Third-party evidence (not a legal opinion).",
+             "Rust scope includes build dependencies; npm client scope is based on the Vite report.",
+             "Exact original source archives for listed MPL Rust crates are under their source directories.",
+             "See DEPENDENCY-EVIDENCE.json for provenance and unresolved records.", ""]
+    lines.extend(f'{p["ecosystem"]} {p["name"]} {p["version"]} | {p.get("license")} | '
+                 f'{p["status"]} | {", ".join(p["notices"])} | {p["scope"]}' for p in records)
+    (OUTPUT / "THIRD-PARTY.txt").write_text("\n".join(lines)+"\n", encoding="utf-8")
+    if errors:
+        raise ValueError("Dependency evidence incomplete:\n" + "\n".join(errors))
     (OUTPUT / "SHA256SUMS.txt").write_text(f"{hashlib.sha256(data).hexdigest()}  FOLYARI.exe\n", encoding="utf-8")
     (OUTPUT / "START-HERE.txt").write_text(
         f"FOLYARI Desktop {version}\nCommit: {os.environ.get('GITHUB_SHA', 'local')}\n"

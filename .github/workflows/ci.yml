@@ -54,6 +54,7 @@ jobs:
           python3 -m py_compile tests/desktop_e2e.py tests/visual_evidence.py
           python3 -m unittest discover -s tests -p test_visual_evidence.py
           python3 -m unittest discover -s tests -p test_visual_regression.py
+          PYTHONPATH=scripts python3 -m unittest discover -s tests -p test_dependency_evidence.py
       - name: Static frontend validation
         working-directory: apps/desktop
         run: |
@@ -61,6 +62,8 @@ jobs:
           npm run check
           npm test
           npm run build
+      - name: Validate frontend client dependency inventory
+        run: PYTHONPATH=scripts python3 -c 'from pathlib import Path; from dependency_evidence import frontend_inventory; frontend_inventory(Path("apps/desktop"))'
   secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

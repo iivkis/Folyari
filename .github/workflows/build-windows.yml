@@ -100,6 +100,17 @@ jobs:
           retention-days: 30
       - name: Package GUI executable and notices
         run: python scripts/package_desktop.py
+      - name: Preserve dependency audit evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: FOLYARI-dependency-evidence-${{ github.sha }}
+          path: |
+            target/desktop-preview/DEPENDENCY-EVIDENCE.json
+            target/desktop-preview/FRONTEND-BUNDLE-LICENSES.json
+            target/desktop-preview/THIRD-PARTY.txt
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Upload GUI development preview
         if: github.ref == 'refs/heads/build/dev'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
