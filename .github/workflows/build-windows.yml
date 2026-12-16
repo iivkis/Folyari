@@ -59,7 +59,7 @@ jobs:
             target/debug
             target/x86_64-pc-windows-msvc/debug
           # Build-cache ABI: bump v2 if changing compiler flags or cache layout not represented below.
-          key: ${{ runner.os }}-${{ runner.arch }}-windows-2022-msvc-preview-dev-v2-d${{ env.CARGO_PROFILE_DEV_DEBUG }}-i${{ env.CARGO_INCREMENTAL }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'apps/**/Cargo.toml', '.cargo/config', '.cargo/config.toml') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-windows-2022-msvc-preview-dev-v2-d${{ env.CARGO_PROFILE_DEV_DEBUG }}-i${{ env.CARGO_INCREMENTAL }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'apps/*/src-tauri/Cargo.toml', '.cargo/config', '.cargo/config.toml') }}
       - name: Report Cargo cache result
         shell: pwsh
         env:

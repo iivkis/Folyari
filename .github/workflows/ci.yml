@@ -36,12 +36,13 @@ jobs:
             ~/.cargo/git/db
             target/debug
           # Build-cache ABI: bump v2 if changing compiler flags or cache layout not represented below.
-          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-quality-dev-v2-d${{ env.CARGO_PROFILE_DEV_DEBUG }}-i${{ env.CARGO_INCREMENTAL }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'apps/**/Cargo.toml', '.cargo/config', '.cargo/config.toml') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-quality-dev-v2-d${{ env.CARGO_PROFILE_DEV_DEBUG }}-i${{ env.CARGO_INCREMENTAL }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'Cargo.toml', 'crates/**/Cargo.toml', 'apps/*/src-tauri/Cargo.toml', '.cargo/config', '.cargo/config.toml') }}
       - name: Report Cargo cache result
         if: github.event_name == 'push'
         env:
           CARGO_CACHE_HIT: ${{ steps.cargo-cache.outputs.cache-hit }}
-        run: printf 'Exact Rust build cache hit: %s\n' "${CARGO_CACHE_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          printf 'Exact Rust build cache hit: %s\n' "${CARGO_CACHE_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
       - name: Refresh workspace build objects
         run: cargo clean -p engine -p folyari
       - name: Independent engine and domain tests
