@@ -49,3 +49,21 @@ fn w0_cli_validate_reachability_and_failures() {
     assert_eq!(json["status"], "error");
     assert_eq!(json["exit_code"], 3);
 }
+
+#[test]
+fn w1a_dc_cli_report() {
+    let t=Temp::new();
+    let model=t.0.join("model.json");
+    fs::write(&model,include_bytes!("fixtures/workshop/model.json")).unwrap();
+    let out=t.0.join("dc");
+    let bin=env!("CARGO_BIN_EXE_workshop");
+    let result=Command::new(bin).arg("dc").arg(&model).arg("--out").arg(&out).output().unwrap();
+    assert!(result.status.success(),"{result:?}");
+    let json:serde_json::Value=serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+    assert_eq!(json["mode"],"static_dc_full_network");
+    assert_eq!(json["time_s"],0.0);
+    assert!((json["emf_power_w"].as_f64().unwrap()-24.0).abs()<1e-10);
+    assert!((json["load_loss_w"].as_f64().unwrap()-20.0).abs()<1e-10);
+    assert_eq!(json["nodes"].as_array().unwrap().len(),2);
+    assert_eq!(json["branches"].as_array().unwrap().len(),2);
+}

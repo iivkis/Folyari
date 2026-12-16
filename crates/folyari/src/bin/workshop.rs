@@ -1,5 +1,5 @@
 //! W0 local scenario authoring. Engine API has no serialization dependency.
-use engine::workshop::{*, model as m, profile as p, reachability as r};
+use engine::workshop::{*, dc, model as m, profile as p, reachability as r};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{env, fs, io::{self, Read, Write}, path::Path, process::ExitCode};
@@ -222,6 +222,31 @@ fn reachability(bytes: &[u8]) -> Result<Value> {
         "resources": report.resources}))
 }
 
+fn dc_report(bytes: &[u8]) -> Result<Value> {
+    let model=validate(bytes)?;
+    let map_error=|e:dc::DcError| {
+        let code=if matches!(e,dc::DcError::BudgetExceeded(_)){4}else{3};
+        Failure(code,format!("{e:?}"))
+    };
+    let compiled=dc::CompiledDc::compile(&model).map_err(map_error)?;
+    let r=compiled.solve_initial().map_err(map_error)?;
+    let nodes:Vec<_>=r.nodes.iter().map(|n|json!({"id":n.id.get(),"reference":n.reference.get(),
+        "potential_v":n.potential.get(),"kcl_residual_a":n.kcl.residual,"kcl_scale_a":n.kcl.scale})).collect();
+    let branches:Vec<_>=r.branches.iter().map(|b|json!({"id":b.id.get(),"a":b.a.get(),"b":b.b.get(),
+        "voltage_v":b.voltage.get(),"current_a":b.current.get(),"effective_emf_v":b.emf.map(|e|e.get()),
+        "emf_power_w":b.emf_power.get(),"dissipated_w":b.dissipated.get()})).collect();
+    let components:Vec<_>=r.components.iter().map(|c|json!({"reference":c.reference.get(),"nodes":c.nodes,
+        "power_residual_w":c.power_balance.residual,"power_scale_w":c.power_balance.scale,
+        "linear":c.linear.map(|d|json!({"condition_estimate":d.condition_estimate,"componentwise_error":d.componentwise_error,
+            "normwise_error":d.normwise_error,"refinements":d.refinements,"condition_warning":d.condition_warning}))})).collect();
+    Ok(json!({"schema_version":1,"profile":"P01","status":"ok","mode":"static_dc_full_network",
+        "time_s":model.initial_state().time().get(),"nodes":nodes,"branches":branches,"components":components,
+        "emf_power_w":r.emf_power.get(),"internal_loss_w":r.internal_loss.get(),"load_loss_w":r.load_loss.get(),
+        "power_residual_w":r.power_balance.residual,"power_scale_w":r.power_balance.scale,
+        "budget":{"compile_operations":r.budget.compile_operations,"solve_operations":r.budget.solve_operations,
+            "working_bytes":r.budget.working_bytes,"factorizations":r.budget.factorizations}}))
+}
+
 fn check_report_size(len: usize) -> Result<()> {
     if len > p::REPORT_BYTES { Err(budget("report bytes")) } else { Ok(()) }
 }
@@ -246,8 +271,8 @@ fn execute(args: &[std::ffi::OsString]) -> Result<()> {
             println!("{}", json!({"schema_version":1,"profile":"P01","status":"ok","time_s":state.time().get(),"source_energy_j":sources,"body_energy_j":bodies}));
             Ok(())
         }
-        [cmd, input, flag, out] if cmd == "reachability" && flag == "--out" => {
-            let result = read_input(Path::new(input)).and_then(|b| reachability(&b));
+        [cmd, input, flag, out] if (cmd == "reachability" || cmd == "dc") && flag == "--out" => {
+            let result = read_input(Path::new(input)).and_then(|b| if cmd == "dc" {dc_report(&b)} else {reachability(&b)});
             match result {
                 Ok(report) => write_report(Path::new(out), &report),
                 Err(failure) => {
@@ -258,7 +283,7 @@ fn execute(args: &[std::ffi::OsString]) -> Result<()> {
                 }
             }
         }
-        _ => Err(invalid("usage: workshop validate <file> | reachability <file> --out <new-directory>; run is not implemented in W0")),
+        _ => Err(invalid("usage: workshop validate <file> | reachability|dc <file> --out <new-directory>; run belongs to W1b/c")),
     }
 }
 
